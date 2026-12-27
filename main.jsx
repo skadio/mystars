@@ -1,3 +1,4 @@
+import { rememberUser, rememberedUser } from "./engine/library.js";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -16,7 +17,6 @@ import {
 } from "lucide-react";
 import "./style.css";
 import { Explore, Scope } from "./Explore";
-import { validUser } from "./engine/github.js";
 
 import {
   ui,
@@ -134,7 +134,7 @@ function Filters({ f, set, languages }) {
     );
   }
   return (
-    <aside id="filters">
+    <aside id="filters" aria-label={labels.filters} tabIndex={0}>
       <div className="row">
         <strong>
           <SlidersHorizontal />
@@ -342,7 +342,6 @@ function App() {
     update((prev) => ({ ...prev, focus: id }));
     showSimilar(!graph);
     show(graph ? "Graph" : "Search");
-    window.scrollTo({ top: 0, behavior: "instant" });
   }
   function resetContext() {
     show("Search");
@@ -355,14 +354,11 @@ function App() {
   const [advanced, expand] = useState(false);
   const [clearing, clear] = useState(false);
 
-  const [user, change] = useState(() =>
-    validUser(localStorage[storage.userKey])
-      ? localStorage[storage.userKey]
-      : "",
-  );
+  const [user, change] = useState(rememberedUser);
   const [sync, reload] = useState(0);
   const [f, update] = useState(defaults);
   const [state, receive] = useState({});
+  const resultsPane = useRef(null);
   const [filtersOpen, toggle] = useState(() => window.innerWidth > 840);
   const searchBox = useRef();
   useEffect(() => {
@@ -381,6 +377,25 @@ function App() {
       document.removeEventListener("pointerdown", close);
     };
   }, [advanced]);
+  // Keep the sidebar position and preserve the current page on Load more.
+  useEffect(() => {
+    resultsPane.current?.scrollTo(0, 0);
+  }, [
+    user,
+    tab,
+    similar,
+    f.focus,
+    f.selection,
+    f.query,
+    f.archived,
+    f.fork,
+    f.languages,
+    f.months,
+    f.sort,
+    f.mode,
+    f.minSimilarity,
+    f.keywordWeight,
+  ]);
   const worker = useRef(),
     dialog = useRef();
   const set = (patch) =>
@@ -415,11 +430,29 @@ function App() {
         clear(false);
         return;
       }
-      if (data.total != null) localStorage.setItem(storage.userKey, user);
-      receive((prev) => ({ ...prev, ...data }));
+      if (data.total != null && !rememberUser(user))
+        data.warning ??= messages.memoryOnly;
+      receive((prev) =>
+        data.error && prev.items
+          ? { ...prev, warning: data.error }
+          : { ...prev, ...data },
+      );
     };
-    w.onerror = () => receive({ error: messages.workerError });
-    w.postMessage(clearing ? { clear: true } : { user, refresh: sync > 0 });
+    w.onerror = () =>
+      receive((prev) =>
+        prev.items
+          ? { ...prev, warning: messages.interrupted, downloading: false }
+          : { error: messages.workerError },
+      );
+    w.postMessage(
+      clearing
+        ? { clear: true }
+        : {
+            user,
+            refresh: sync > 0,
+            defer: window.matchMedia(ui.deferIndexMedia).matches,
+          },
+    );
     return () => w.terminate();
   }, [user, sync, clearing]);
   useEffect(() => {
@@ -432,7 +465,7 @@ function App() {
   }, [state.total, state.ready, state.indexed, f, clearing, view, user]);
   function clearData() {
     if (!window.confirm(labels.confirmClear)) return;
-    localStorage.removeItem(storage.userKey);
+    rememberUser("");
     dialog.current.close();
     expand(false);
     toggle(window.innerWidth > 840);
@@ -461,7 +494,7 @@ function App() {
     );
   if (!user) return <Welcome submit={submit} />;
   return (
-    <>
+    <div className="workspace">
       <header>
         <nav>
           <strong className="brand">
@@ -557,7 +590,7 @@ function App() {
         <p className="privacy">{labels.privacy}</p>
         <button
           className="link"
-          disabled={state.downloading || state.total == null}
+          disabled={state.downloading || state.total == null || state.temporary}
           onClick={() => {
             receive((prev) => ({
               ...prev,
@@ -629,7 +662,13 @@ function App() {
             </select>
           </div>
         </div>
-        <div className="library">
+        <div
+          className="library"
+          ref={resultsPane}
+          role="region"
+          aria-label="Repository results"
+          tabIndex={0}
+        >
           <Scope
             history={history}
             undo={() => select(history.slice(0, -1))}
@@ -689,7 +728,9 @@ function App() {
               <Repo
                 key={r.id}
                 r={r}
-                indexed={state.indexedIds?.includes(r.id)}
+                indexed={
+                  state.indexed == null || state.indexedIds?.includes(r.id)
+                }
                 related={related}
                 graph={view === "Graph"}
                 center={
@@ -703,21 +744,21 @@ function App() {
               {labels.more}
             </button>
           )}
+          <footer className="siteFooter">
+            <div>
+              <a href={project.website}>{labels.website}</a>
+              <a href={project.repository}>{labels.repository}</a>
+              <a href={project.repository + project.licensePath}>
+                {labels.license}
+              </a>
+            </div>
+            <small>
+              {labels.runtime} {labels.privacyNote}
+            </small>
+          </footer>
         </div>
       </main>
-      <footer className="siteFooter">
-        <div>
-          <a href={project.website}>{labels.website}</a>
-          <a href={project.repository}>{labels.repository}</a>
-          <a href={project.repository + project.licensePath}>
-            {labels.license}
-          </a>
-        </div>
-        <small>
-          {labels.runtime} {labels.privacyNote}
-        </small>
-      </footer>
-    </>
+    </div>
   );
 }
 createRoot(document.getElementById("root")).render(<App />);

@@ -47,6 +47,8 @@ export const ui = {
   title: "StarLens",
   debounceMs: 100,
   progressEvery: 10,
+  cacheBatch: 64,
+  deferIndexMedia: "(pointer: coarse), (max-width: 840px)",
   languageLimit: 6,
   repoAvatar: 88,
   userAvatar: 64,
@@ -147,6 +149,12 @@ export const messages = {
   ready: "Semantic search ready",
   fallback: "Model unavailable. Choose Hybrid or Keyword for keyword results.",
   indexing: (done, total) => "Indexing " + done + " / " + total,
+  temporary:
+    "Browser storage unavailable. This library is available for this session only.",
+  memoryOnly:
+    "The browser couldn’t save the username. You can still browse this library.",
+  interrupted:
+    "Search stopped. The last results are still visible. Reload to reopen your saved library.",
   workerError: "Search worker failed to start. Try reloading.",
 };
 export const labels = {

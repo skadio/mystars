@@ -45,7 +45,9 @@ Use **Open graph** on an indexed result to center it, or click the body of a res
 
 Both sliders run from 0 to 1 in steps of 0.01. Try raising the threshold from 0.25 to 0.45 to narrow broad semantic matches. In Hybrid, keyword hits still qualify. Increasing the keyword weight above 0.45 favors literal matches. **Reset** restores the defaults. Changes apply immediately to the current library and reset on reload or switching accounts.
 
-Keyword mode skips query embedding. Background repository indexing continues so switching back to Hybrid or Semantic is fast. Semantic results are partial while indexing runs. If the model is unavailable, choose Keyword or Hybrid.
+The import counter tracks public repositories downloaded. StarLens shows the list before starting local inference. On narrow screens and devices with a coarse pointer, browsing and filtering alone do not start the model. A Hybrid or Semantic query, Find similar or a visualization starts indexing on demand. Keyword mode skips query embedding. Once started, background indexing continues. Semantic results are partial while indexing runs. If the model is unavailable, choose Keyword or Hybrid.
+
+If the browser blocks storage, a successful import can still be browsed in memory. A warning indicates when the library cannot be saved for later visits.
 
 ## Privacy and storage
 

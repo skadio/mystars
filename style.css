@@ -48,9 +48,15 @@ svg {
   height: 18px;
   flex: none;
 }
+.workspace {
+  grid-template-columns: minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
 header {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 10;
   border-bottom: 1px solid var(--edge);
   background: #15161b;
@@ -140,11 +146,36 @@ main {
   gap: 12px 30px;
   padding: 18px 0;
 }
-@media (min-width: 841px) {
-  /* The spanning sidebar must never stretch the tab row. */
-  main.open {
-    grid-template-rows: max-content 1fr;
-  }
+.workspace main {
+  margin-block: 0;
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  padding-bottom: 0;
+}
+.workspace aside,
+.library {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #514c65 transparent;
+}
+.workspace aside {
+  padding-bottom: 16px;
+}
+.workspace aside > .row {
+  position: sticky;
+  top: 0;
+  background: #101115;
+  z-index: 1;
+}
+.library {
+  padding-right: 6px;
+}
+.workspace aside:focus-visible,
+.library:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
 }
 main.wide {
   grid-template-columns: minmax(0, 1fr);
@@ -428,7 +459,8 @@ dialog::backdrop {
   }
 }
 @media (max-width: 840px) {
-  main.open {
+  .workspace main.open {
+    grid-template-rows: auto minmax(0, 32%) minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr);
   }
   main.open aside {
@@ -637,7 +669,7 @@ dialog::backdrop {
   cursor: wait;
 }
 .siteFooter {
-  width: min(1160px, 92%);
+  width: 100%;
   margin: 12px auto 0;
   padding: 20px 0 28px;
   border-top: 1px solid var(--edge);

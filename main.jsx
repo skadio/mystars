@@ -81,6 +81,14 @@ function Repo({ r, related, indexed, graph, center }) {
         {Object.entries(ui.health).map(
           ([key, label]) => r[key] && <em key={key}>{label}</em>,
         )}
+        {r.centroid != null && (
+          <small
+            className="centroid"
+            title="Cosine similarity between this repository and the full cluster’s normalized mean vector"
+          >
+            {labels.centroid} {r.centroid.toFixed(3)}
+          </small>
+        )}
         {r.description && <p>{r.description}</p>}
         <footer>
           <span>
@@ -330,13 +338,28 @@ function App() {
   const view = tab === "Search" ? (similar ? "Similar" : null) : tab;
   function select(next) {
     remember(next);
-    set({ selection: next.at(-1) || null, focus: null });
+    const selection = next.at(-1) || null;
+    const sort =
+      next.length < history.length
+        ? history[next.length].previousSort
+        : selection?.cluster
+          ? "centroid"
+          : f.sort === "centroid"
+            ? "auto"
+            : f.sort;
+    set({ selection, sort, focus: null });
     showSimilar(false);
     setCamera(homeCamera);
   }
-  function pick(name, ids) {
-    select([...history, { name, ids }]);
-    if (view === "Overlap" || view === "Similar") show("Search");
+  function pick(name, ids, cluster = null) {
+    select([...history, { name, ids, cluster, previousSort: f.sort }]);
+    if (
+      cluster ||
+      view === "Clusters" ||
+      view === "Overlap" ||
+      view === "Similar"
+    )
+      show("Search");
   }
   function related(id, graph = false) {
     update((prev) => ({ ...prev, focus: id }));
@@ -654,6 +677,9 @@ function App() {
               value={f.sort}
               onChange={(e) => set({ sort: e.target.value })}
             >
+              {f.selection?.cluster && (
+                <option value="centroid">{labels.centroid}</option>
+              )}
               <option value="auto">
                 {f.query ? labels.best : labels.recent}
               </option>

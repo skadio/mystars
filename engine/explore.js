@@ -2,102 +2,8 @@ import { UMAP } from "umap-js";
 import { cutoff } from "./search.js";
 import { exploration as cfg } from "./config.js";
 
-function cosine(a, b) {
-  let sum = 0;
-  for (let i = 0; i < a.length; i++) sum += a[i] * b[i];
-  return Math.min(1, Math.max(-1, sum));
-}
-
-// Farthest-first seeds, then spherical k-means on full-size vectors.
-export function partition(points, k) {
-  if (!points.length) return [];
-  let centers = [points[0]];
-  const nearest = points.map(() => -Infinity);
-  while (centers.length < k) {
-    let best = 0;
-    points.forEach((x, i) => {
-      nearest[i] = Math.max(nearest[i], cosine(x, centers.at(-1)));
-      if (nearest[i] < nearest[best]) best = i;
-    });
-    if (nearest[best] > 0.99999) break;
-    centers.push(points[best]);
-  }
-  const membership = points.map(() => -1);
-  for (let step = 0; step < cfg.iterations; step++) {
-    const sums = centers.map(() => new Float64Array(points[0].length));
-    let changed = false;
-    points.forEach((x, i) => {
-      let best = 0,
-        score = -Infinity;
-      centers.forEach((c, j) => {
-        const s = cosine(x, c);
-        if (s > score) {
-          best = j;
-          score = s;
-        }
-      });
-      if (membership[i] !== best) changed = true;
-      membership[i] = best;
-      const sum = sums[best];
-      for (let j = 0; j < x.length; j++) sum[j] += x[j];
-    });
-    if (!changed) break;
-    centers = sums.map((s, i) => {
-      const length = Math.hypot(...s);
-      return length ? s.map((x) => x / length) : centers[i];
-    });
-  }
-  return membership;
-}
-const stop = new Set(
-  "the and for from into this with that are your repository github project tools open source using based library framework more you all code data".split(
-    " ",
-  ),
-);
-function describe(rows, groups) {
-  const excluded = new Set([
-    ...cfg.genericTerms,
-    ...rows.flatMap((r) =>
-      (r.language || "").toLowerCase().split(/[^a-z0-9]+/),
-    ),
-  ]);
-  const global = new Map(),
-    local = new Map();
-  rows.forEach((r, i) => {
-    const counts = local.get(groups[i]) || new Map();
-    local.set(groups[i], counts);
-    const words =
-      r.description.toLowerCase().match(/[a-z][a-z0-9-]{2,}/g) || [];
-    const topics = new Set(r.topics.map((t) => t.toLowerCase()));
-    for (const w of new Set([...words, ...topics])) {
-      if (
-        w.length < 3 ||
-        w.split(/[-_.]/).some((part) => excluded.has(part)) ||
-        stop.has(w)
-      )
-        continue;
-      global.set(w, (global.get(w) || 0) + 1);
-      counts.set(w, (counts.get(w) || 0) + (topics.has(w) ? 2 : 1));
-    }
-  });
-  return new Map(
-    [...local].map(([group, counts]) => {
-      const score = (w) =>
-        counts.get(w) * Math.log(1 + rows.length / global.get(w));
-      const terms = [...counts.keys()]
-        .sort((a, b) => score(b) - score(a))
-        .slice(0, 4);
-      return [
-        group,
-        {
-          name: terms.slice(0, 2).join(" · ") || "Cluster " + (group + 1),
-          terms,
-        },
-      ];
-    }),
-  );
-}
-
+import { cluster, cosine } from "./communities.js";
+import { topics, nameTopics } from "./topics.js";
 function project(points) {
   if (points.length === 1) return [[0.5, 0.5]];
   if (points.length < 5)
@@ -105,7 +11,7 @@ function project(points) {
       0.5 + 0.29 * Math.cos((i * 2 * Math.PI) / points.length),
       0.5 + 0.29 * Math.sin((i * 2 * Math.PI) / points.length),
     ]);
-  let seed = 42;
+  let seed = cfg.seed;
   const layout = new UMAP({
     random: () =>
       (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296,
@@ -123,61 +29,60 @@ function project(points) {
   return layout;
 }
 
-// Split oversized topics using their original vectors. Identical vectors
-// cannot be separated by cosine distance, so keep their stable ID order.
-export function cluster(points) {
-  const initial = partition(
-    points,
-    Math.min(cfg.initialGroups, Math.ceil(Math.sqrt(points.length / 3))),
-  );
-  const pending = [];
-  initial.forEach((g, i) => (pending[g] ??= []).push(i));
-  const groups = new Array(points.length);
-  let id = 0;
-  for (const ids of pending) {
-    if (!ids) continue;
-    if (ids.length <= cfg.maxClusterSize) {
-      for (const i of ids) groups[i] = id;
-      id++;
-      continue;
-    }
-    const split = partition(
-      ids.map((i) => points[i]),
-      2,
-    );
-    const parts = [[], []];
-    ids.forEach((i, j) => parts[split[j]].push(i));
-    if (parts.every((part) => part.length)) pending.push(...parts);
-    else {
-      const mid = Math.ceil(ids.length / 2);
-      pending.push(ids.slice(0, mid), ids.slice(mid));
-    }
-  }
-  return groups;
-}
-
-export function atlas(rows, vectors) {
+export function atlas(rows, vectors, projectMap = true) {
   const docs = rows
     .filter((r) => vectors.has(r.id))
     .sort((a, b) => a.id - b.id);
   const points = docs.map((r) => vectors.get(r.id));
   const groups = cluster(points);
-  const names = describe(docs, groups);
-  const used = new Set();
-  for (const [id, label] of names) {
-    if (used.has(label.name)) label.name += " · " + (id + 1);
-    used.add(label.name);
+  const labels = topics(docs, points, groups);
+  nameTopics(labels);
+  const map = docs.map((r, i) => {
+    const group = groups[i],
+      label = labels.get(group);
+    return {
+      id: r.id,
+      name: r.name,
+      group,
+      topic: label?.name ?? cfg.outliers,
+      terms: label?.terms ?? [],
+      coverage: label?.coverage,
+      representative: label?.representative,
+      similarity: label ? cosine(points[i], label.center) : null,
+      cohesion: label?.cohesion,
+    };
+  });
+  if (projectMap && map.length) layout(map, vectors);
+  return { map, labels };
+}
+
+export function layout(map, vectors) {
+  const xy = project(map.map((p) => vectors.get(p.id)));
+  map.forEach((p, i) => {
+    [p.x, p.y] = xy[i];
+  });
+}
+
+export async function semanticLabels({ map, labels }, encode, cache) {
+  const terms = new Set();
+  for (const { candidates } of labels.values())
+    for (const { term } of candidates) if (!cache.has(term)) terms.add(term);
+  const pending = [...terms];
+  for (let i = 0; i < pending.length; i += cfg.labelBatch) {
+    const batch = pending.slice(i, i + cfg.labelBatch);
+    const vectors = await encode(batch);
+    batch.forEach((term, j) => cache.set(term, vectors[j]));
   }
-  const xy = project(points);
-  return docs.map((r, i) => ({
-    id: r.id,
-    name: r.name,
-    group: groups[i],
-    topic: names.get(groups[i]).name,
-    terms: names.get(groups[i]).terms,
-    x: xy[i][0],
-    y: xy[i][1],
-  }));
+  nameTopics(labels, cache);
+  for (const p of map) {
+    const label = labels.get(p.group);
+    if (label)
+      Object.assign(p, {
+        topic: label.name,
+        terms: label.terms,
+        coverage: label.coverage,
+      });
+  }
 }
 
 export function heatmap(rows, points, now = new Date()) {
@@ -186,7 +91,7 @@ export function heatmap(rows, points, now = new Date()) {
   const groups = new Map();
   for (const r of rows) {
     const point = memberships.get(r.id);
-    const id = point?.group ?? -1;
+    const id = point?.group ?? -2;
     if (!groups.has(id))
       groups.set(id, {
         id,

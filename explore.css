@@ -357,3 +357,14 @@ article > div {
     min-height: 180px;
   }
 }
+
+.scope small {
+  display: block;
+  color: #d6cbf8;
+}
+.centroid {
+  display: inline-block;
+  margin-left: 10px;
+  color: #bfaaff;
+  font-variant-numeric: tabular-nums;
+}

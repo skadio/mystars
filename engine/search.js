@@ -1,7 +1,16 @@
-import { ranking } from "./config.js";
+import { ranking, exploration } from "./config.js";
 import MiniSearch from "minisearch";
 export function searchable(r) {
-  return ranking.fields.flatMap((field) => r[field]).join(" ");
+  const topics = r.topics
+    .filter(
+      (t) =>
+        !exploration.genericTerms.includes(t.toLowerCase()) &&
+        t.toLowerCase() !== r.language?.toLowerCase(),
+    )
+    .map((t) => t.replaceAll("-", " "));
+  return [r.description.trim(), ...topics, r.name.split("/").at(-1)]
+    .filter(Boolean)
+    .join(". ");
 }
 export function index(rows) {
   const search = new MiniSearch({
@@ -71,7 +80,10 @@ export function results(rows, search, filters, vectors, queryVector) {
     }
     matches = matches.filter((r) => scores.has(r.id));
   }
-  if (sort === "stars" || sort === "pushed")
+  if (sort === "centroid" && filters.selection?.cluster) {
+    const { scores } = filters.selection.cluster;
+    matches.sort((a, b) => scores[b.id] - scores[a.id] || a.id - b.id);
+  } else if (sort === "stars" || sort === "pushed")
     matches.sort((a, b) => b[sort] - a[sort]);
   else if (query && sort === "auto")
     matches.sort((a, b) => scores.get(b.id) - scores.get(a.id));

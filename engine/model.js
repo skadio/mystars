@@ -20,6 +20,14 @@ export async function embed(text) {
   return output.data;
 }
 
+export async function embedLabels(batch) {
+  extractor ??= load();
+  const { data } = await (
+    await extractor
+  )(batch, { pooling: model.pooling, normalize: model.normalize });
+  const size = data.length / batch.length;
+  return batch.map((_, i) => data.slice(i * size, (i + 1) * size));
+}
 export function vectorFormat({
   name,
   task,

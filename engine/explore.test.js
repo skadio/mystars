@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   atlas,
-  cluster,
-  partition,
+  semanticLabels,
   heatmap,
   neighborhood,
   overlaps,
 } from "./explore.js";
-import { results, index } from "./search.js";
+import { cluster } from "./communities.js";
+import { results, index, searchable } from "./search.js";
 import { defaults, exploration } from "./config.js";
 
 const docs = Array.from({ length: 6 }, (_, id) => ({
@@ -29,25 +29,25 @@ const vectors = new Map([
   [5, [0, 1]],
 ]);
 test("a library has deterministic positions independent of display order", () => {
-  const layout = atlas(docs, vectors);
-  assert.deepEqual(layout, atlas([...docs].reverse(), vectors));
+  const vectors = new Map(docs.map((d) => [d.id, d.id < 3 ? [1, 0] : [0, 1]]));
+  const layout = atlas(docs, vectors).map;
+  assert.deepEqual(layout, atlas([...docs].reverse(), vectors).map);
   assert.equal(layout.length, docs.length);
   for (const point of layout)
     for (const value of [point.x, point.y]) assert.ok(value >= 0 && value <= 1);
   assert.equal(layout[0].topic, "solver");
 });
 test("partial and duplicate libraries have usable clusters", () => {
-  assert.deepEqual(atlas(docs, new Map()), []);
-  assert.equal(atlas(docs, new Map([[3, [0, 1]]]))[0].x, 0.5);
+  assert.deepEqual(atlas(docs, new Map()).map, []);
+  assert.equal(atlas(docs, new Map([[3, [0, 1]]])).map[0].group, -1);
   assert.deepEqual(
-    partition(
-      [
-        [0, 1],
-        [0, 1],
-      ],
-      2,
-    ),
-    [0, 0],
+    cluster([
+      [1, 0],
+      [1, 0],
+      [1, 0],
+      [0, 1],
+    ]),
+    [0, 0, 0, -1],
   );
 });
 test("selections intersect with active sidebar filters and queries", () => {
@@ -113,7 +113,13 @@ test("cluster terms exclude programming languages and generic frameworks", () =>
       topics: ["python", "pytorch", "python-package", "solver"],
     },
   ];
-  assert.deepEqual(atlas(data, vectors)[0].terms, ["solver"]);
+  assert.deepEqual(
+    atlas(
+      docs.slice(3).map((d) => ({ ...data[0], id: d.id })),
+      vectors,
+    ).map[0].terms,
+    ["solver"],
+  );
   assert.equal(heatmap(data, []).lines[0].name, "Unclustered");
 });
 
@@ -126,9 +132,78 @@ test("clusters obey the size limit even with identical vectors", () => {
     const groups = cluster(points);
     assert.deepEqual(groups, cluster(points));
     assert.equal(groups.length, points.length);
+    if (same) assert.ok(groups.every((id) => id >= 0));
     for (const group of new Set(groups)) {
       assert.ok(Number.isInteger(group));
-      assert.ok(groups.filter((g) => g === group).length <= limit);
+      if (group >= 0)
+        assert.ok(groups.filter((g) => g === group).length <= limit);
     }
   }
+});
+
+test("embedding text omits owner and language while keywords keep them", () => {
+  const r = {
+    ...docs[0],
+    description: "Solve schedules",
+    topics: ["python", "constraint-solving"],
+  };
+  assert.equal(searchable(r), "Solve schedules. constraint solving. repo0");
+  assert.equal(index([r]).search("Python").length, 1);
+});
+test("semantic labels rerank supported phrases and reuse their vectors", async () => {
+  const rows = docs
+    .slice(3)
+    .map((d) => ({
+      ...d,
+      topics: ["rendering", "mesh", ...(d.id === 3 ? ["noise"] : [])],
+    }));
+  const data = atlas(rows, vectors, false),
+    cache = new Map();
+  await semanticLabels(
+    data,
+    (b) => b.map((t) => (t === "mesh" ? [0, 1] : [1, 0])),
+    cache,
+  );
+  assert.equal(data.map[0].terms[0], "mesh");
+  assert.equal(cache.has("noise"), false);
+  await semanticLabels(data, () => assert.fail("already encoded"), cache);
+});
+test("centroid order applies within a filtered cluster", () => {
+  const selection = {
+    ids: [0, 1, 2],
+    cluster: { scores: { 0: 0.6, 1: 0.9, 2: 0.95 } },
+  };
+  assert.deepEqual(
+    results(docs, index(docs), {
+      ...defaults,
+      selection,
+      sort: "centroid",
+      archived: "hide",
+    }).map((d) => d.id),
+    [1, 0],
+  );
+});
+
+test("closest member leads even when the input order changes", () => {
+  const rows = docs.slice(0, 3);
+  const data = atlas(
+    rows,
+    new Map([
+      [0, [0.96, 0.28]],
+      [1, [1, 0]],
+      [2, [0.96, -0.28]],
+    ]),
+    false,
+  );
+  const scores = Object.fromEntries(data.map.map((p) => [p.id, p.similarity]));
+  assert.equal(data.map[0].representative, rows[1].name);
+  const selection = { ids: rows.map((r) => r.id), cluster: { scores } };
+  assert.deepEqual(
+    results(rows, index(rows), {
+      ...defaults,
+      selection,
+      sort: "centroid",
+    }).map((d) => d.id),
+    [1, 0, 2],
+  );
 });

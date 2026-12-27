@@ -128,12 +128,12 @@ flowchart TD
 
 | Fields | How the app uses them |
 | --- | --- |
-| Full owner/repo name, description, primary language, topics | Keyword index and one embedding per repository |
+| Full owner/repo name, description, primary language, topics | Keyword index |
 | Repository ID | Deduplication and vector lookup |
 | Last push, archived, fork | Activity and status filters |
 | Star count, avatar URL | Popularity sorting and display |
 
-The worker joins the four searchable fields with spaces. For example, a repository might produce `example/reader Extract text from scanned documents Python ocr pdf`. Sparse descriptions and missing topics limit what the model can infer. The app never downloads repository READMEs, source files or issues.
+For embeddings the worker joins the description, topic tags with hyphens turned into spaces, and short repository name. It skips standalone language and generic framework tags. For example, `Extract text from scanned documents. ocr. pdf. reader`. Owner and primary language remain searchable by keyword. Sparse descriptions and missing topics limit what the model can infer. The app never downloads repository READMEs, source files or issues.
 
 ### Local embeddings and storage
 
@@ -195,7 +195,7 @@ Click **Sync** to see the change immediately, or reopen the library once its sna
 | --- | --- |
 | Reopen a fresh library | Rebuild the in-memory keyword index from local data and reuse saved vectors |
 | Star three new repos | On sync, fetch all pages and generate only three vectors if the others are unchanged and the new repos are uncached |
-| Name, description, language or topics change | Re-embed the changed text on sync |
+| Embedding input changes | Re-embed the changed text on sync |
 | Star count, push date or archive state changes | Update metadata and keep the vector |
 | Unstar a repository | Remove it from results on sync. Its stored vector remains available for reuse |
 | Close the tab midway | Each completed vector is saved individually. Reopening resumes outstanding work |
@@ -210,14 +210,21 @@ flowchart LR
   B --> E[Graph and overlap]
   A --> F[Local embeddings]
   F --> E
-  F --> G[UMAP and spherical k-means]
+  F --> G[Reciprocal neighbors and Leiden]
   G --> D
   G --> H[Visible points and groups]
   B --> H
   D & E & H -->|Select IDs| B
 ```
 
-The worker loads engine/explore.js on demand. It projects the indexed library into two dimensions with UMAP and clusters the original vectors with spherical k-means (up to 16 initial groups). Groups larger than `exploration.maxClusterSize` (30 by default) split again until every group fits. Identical vectors split in stable repository ID order. Cluster labels skip programming languages and common framework names from exploration.genericTerms. Heatmap rows use the same cluster IDs as Galaxy and Clusters. Filters hide points without moving the others. Positions and groups can change as indexing progresses. Map proximity is approximate.
+Galaxy, Clusters and Heatmap use the same groups. Filters hide members without changing the full cluster centroid. Galaxy computes a separate UMAP projection for display only. Groups can change as indexing progresses.
+
+1. **Find communities.** For each normalized MiniLM vector, keep the 12 nearest neighbors with cosine similarity of at least 0.40. Only mutual links survive. Leiden uses squared similarity as edge weight and a fixed seed. Groups over 30 are partitioned again.
+2. **Check membership.** A repo needs two links within the group or one strong link (0.60 or higher). Its cosine with the average of the other members must reach 0.42. Repeat after removing weak matches. Groups need at least three members and mean centroid similarity of 0.58. Rejected repos remain searchable under **Unassigned**, which has no shared centroid or size limit.
+3. **Name the group.** Extract phrases from topics and descriptions, excluding languages and common frameworks. A phrase needs support from at least two members and 20% of the group. Shortlist eight by coverage and rarity across the library. Once indexing finishes, embed these phrases locally and rank them by 50% nonnegative cosine to the centroid, 30% coverage and 20% rarity. Phrase vectors stay in worker memory. Without the model, use coverage and rarity alone. Without a supported phrase, show the closest repository.
+4. **Browse members.** Selecting a cluster defaults to **Centroid similarity**, the cosine to the normalized sum of all member vectors. Larger values indicate more representative projects. Other sort options remain available. Back restores the previous order.
+
+Tune thresholds and weights in `engine/config.js` under `exploration`. The new embedding text triggers local reindexing for changed inputs.
 
 The graph uses cosine similarity on the original vectors to find up to eight neighbors. Extra links connect neighbors scoring at least 0.55. Overlap checks each unordered pair of indexed matches once per scan, counts scores at or above the cutoff (default 0.72) and shows the top 40. Halving the number of matches roughly quarters the pair comparisons. Similar descriptions suggest alternatives but cannot establish duplicate functionality.
 

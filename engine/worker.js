@@ -4,7 +4,7 @@ import { storage, ui, messages } from "./config.js";
 import Dexie from "dexie";
 import { stars } from "./github";
 import { index, results, searchable } from "./search";
-import { embed, reusable, vectorFormat } from "./model";
+import { embed, embedLabels, reusable, vectorFormat } from "./model";
 const db = new Dexie(storage.database);
 db.version(1).stores({ libraries: "user", minilm: "id" });
 let deferred = false,
@@ -87,13 +87,15 @@ async function openLibrary(user, refresh) {
   });
 }
 let lastQuery, lastVector;
-let map = [],
+const phraseVectors = new Map();
+let labeling,
+  map = [],
   nextLayout = 0,
   lastPairs;
 async function linked(items, data) {
   const { view, focus, overlap } = data;
   if (!view) return {};
-  const { atlas, heatmap, neighborhood, overlaps } =
+  const { atlas, layout, semanticLabels, heatmap, neighborhood, overlaps } =
     await import("./explore.js");
 
   if (view === "Graph" || view === "Similar") {
@@ -117,10 +119,20 @@ async function linked(items, data) {
     (vectors.size >= nextLayout ||
       (vectors.size === rows.length && map.length !== rows.length))
   ) {
-    map = atlas(rows, vectors);
-    nextLayout = Math.max(30, map.length * 2);
+    const atlasData = atlas(rows, vectors, false);
+    map = atlasData.map;
+    labeling =
+      vectors.size === rows.length
+        ? semanticLabels(atlasData, embedLabels, phraseVectors).then(
+            () => true,
+            () => false,
+          )
+        : null;
+    nextLayout = Math.max(ui.progressEvery, map.length * 2);
   }
-  if (view === "Heatmap") return { heat: heatmap(items, map) };
+  const semantic = await labeling;
+  if (view === "Galaxy" && map.length && map[0].x == null) layout(map, vectors);
+
   const ids = new Set(items.map((r) => r.id));
   const points = map.filter((p) => ids.has(p.id));
   const groups = new Map();
@@ -130,13 +142,29 @@ async function linked(items, data) {
         id: p.group,
         name: p.topic,
         terms: p.terms,
+        cohesion: p.cohesion,
+        coverage: p.coverage,
+        representative: p.representative,
+        scores: {},
         ids: [],
       });
-    groups.get(p.group).ids.push(p.id);
+    const group = groups.get(p.group);
+    group.ids.push(p.id);
+    if (p.similarity != null) group.scores[p.id] = p.similarity;
+  }
+  if (view === "Heatmap") {
+    const heat = heatmap(items, map);
+    for (const line of heat.lines)
+      if (line.id >= 0) line.cluster = groups.get(line.id);
+    return { heat, semantic };
   }
   return {
     points,
-    groups: [...groups.values()].sort((a, b) => b.ids.length - a.ids.length),
+    semantic,
+    groups: [...groups.values()].sort(
+      (a, b) =>
+        Number(a.id < 0) - Number(b.id < 0) || b.ids.length - a.ids.length,
+    ),
   };
 }
 onmessage = async ({ data }) => {
@@ -193,7 +221,12 @@ onmessage = async ({ data }) => {
       send({
         view: data.view,
         visual,
-        items: items.slice(0, data.limit),
+        items: items
+          .slice(0, data.limit)
+          .map((r) => ({
+            ...r,
+            centroid: data.selection?.cluster?.scores[r.id],
+          })),
         count: items.length,
         indexedIds: items
           .slice(0, data.limit)

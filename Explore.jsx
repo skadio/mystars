@@ -3,7 +3,7 @@ import { Scan, Move, Plus, Minus, Maximize2, ArrowLeft, X } from "lucide-react";
 import { exploration as cfg, github } from "./engine/config";
 import "./explore.css";
 
-const color = (i) => cfg.palette[i % cfg.palette.length];
+const color = (i) => (i < 0 ? "#9698a6" : cfg.palette[i % cfg.palette.length]);
 
 const short = (s, n = 19) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 const repoName = (r) => r.name.split("/").pop();
@@ -23,6 +23,7 @@ function activate(fn) {
 
 export function Scope({ history, undo, clear, count }) {
   if (!history.length) return null;
+  const { cluster } = history.at(-1);
   return (
     <div className="scope">
       <button onClick={undo} title="Undo last selection">
@@ -31,6 +32,16 @@ export function Scope({ history, undo, clear, count }) {
       </button>
       <span>
         {history.at(-1).name} · {count} matches
+        {cluster && (
+          <small>
+            Full cluster · cohesion {cluster.cohesion.toFixed(2)} · closest repo{" "}
+            {cluster.representative}
+            {cluster.coverage != null &&
+              " · leading term in " +
+                Math.round(cluster.coverage * 100) +
+                "% of members"}
+          </small>
+        )}
       </span>
       <button onClick={clear}>
         Clear selection
@@ -47,12 +58,24 @@ function Groups({ groups, pick, compact = false }) {
           key={g.id}
           title={"Select " + g.name}
           style={{ "--tone": color(g.id) }}
-          onClick={() => pick(g.name, g.ids)}
+          onClick={() => pick(g.name, g.ids, g.id >= 0 ? g : null)}
         >
           <i />
           <span>
             {g.name}
-            {!compact && <small>{g.terms.slice(2).join(" · ")}</small>}
+            {!compact &&
+              (g.id < 0 ? (
+                <small>No strong community match</small>
+              ) : (
+                <>
+                  <small>
+                    Cohesion {g.cohesion.toFixed(2)} · {g.representative}
+                  </small>
+                  {g.terms.length > 2 && (
+                    <small>{g.terms.slice(2).join(" · ")}</small>
+                  )}
+                </>
+              ))}
           </span>
           <strong>{g.ids.length}</strong>
         </button>
@@ -141,7 +164,8 @@ function Galaxy({ points, groups, pick, graph, camera, setCamera }) {
     <>
       <div className="chartBar">
         <small>
-          {points.length} mapped · {groups.length} clusters
+          {points.length} mapped · {groups.filter((g) => g.id >= 0).length}{" "}
+          clusters
         </small>
         <div>
           <button aria-pressed={!brush} onClick={() => changeTool(false)}>
@@ -218,10 +242,10 @@ function Galaxy({ points, groups, pick, graph, camera, setCamera }) {
       </svg>
       <small className="caption">
         {brush
-          ? "Drag a rectangle to narrow both tabs."
+          ? "Drag a rectangle to narrow all tabs."
           : hover
             ? hover.name + " · " + hover.topic
-            : "Select a star to explore its neighbors. Pick a cluster below to filter both tabs."}
+            : "Select a star to explore its neighbors. Pick a cluster below to filter all tabs."}
       </small>
       <Groups groups={groups} pick={pick} compact />
     </>
@@ -262,7 +286,7 @@ function Heatmap({ heat, pick }) {
                               ")"
                             : undefined,
                         }}
-                        onClick={() => pick(label, ids)}
+                        onClick={() => pick(label, ids, row.cluster)}
                       >
                         {ids.length || "·"}
                       </button>
@@ -480,8 +504,12 @@ export function Explore({
     content = (
       <>
         <small>
-          Topic labels come from distinctive words and GitHub topics. Select a
-          cluster to narrow all tabs.
+          {visual.semantic
+            ? "Labels use meaning, coverage and distinctiveness."
+            : visual.semantic === false
+              ? "Model unavailable. Labels use coverage and distinctiveness."
+              : "Indexing in progress. Clusters may change."}{" "}
+          Select a group to see its members.
         </small>
         <Groups groups={visual.groups} pick={pick} />
       </>

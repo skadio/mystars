@@ -1,0 +1,359 @@
+.topTabs,
+.chartBar,
+.chartBar > div,
+.scope,
+.legend,
+.pair {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.topTabs {
+  border-bottom: 1px solid var(--edge);
+  align-self: start;
+  flex-wrap: nowrap;
+  gap: 16px;
+  min-width: 0;
+}
+.tabLinks {
+  display: flex;
+  gap: 18px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.tabLinks + .sort {
+  margin-left: auto;
+}
+.topTabs button[aria-expanded="true"] {
+  color: var(--accent);
+}
+@media (max-width: 1080px) {
+  .topTabs .sort select {
+    width: 36px;
+    padding: 7px;
+    color: transparent;
+  }
+  .topTabs .sort option {
+    color: #eee;
+    background: #1b1c23;
+  }
+  .topTabs {
+    gap: 10px;
+  }
+  .tabLinks {
+    gap: 13px;
+  }
+}
+@media (max-width: 700px) {
+  .topTabs {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .tabLinks {
+    order: 4;
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .topTabs .tabLinks button {
+    font-size: min(3.42vw, 0.93rem);
+    padding-bottom: 8px;
+  }
+  .topTabs .sort select {
+    width: auto;
+    color: inherit;
+    padding-left: 32px;
+  }
+}
+.topTabs b {
+  white-space: nowrap;
+  margin-left: auto;
+  font-size: 0.875rem;
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.topTabs button {
+  padding: 8px 0 13px;
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.topTabs button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.scope {
+  background: #28223b;
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+}
+.scope span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.scope button,
+.chartBar button {
+  background: transparent;
+  border-color: transparent;
+  padding: 6px 10px;
+}
+.scope button:hover,
+.explorer button:hover:not(:disabled) {
+  background: #343046;
+}
+.explorer {
+  padding: 16px;
+  border: 1px solid #35333f;
+  border-radius: 14px;
+  background: #17171e;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+.explorer small {
+  display: block;
+  font-size: 0.9rem;
+}
+.explorer button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.explorer button[aria-pressed="true"] {
+  background: #33274f;
+  color: #d1bdff;
+  border-color: #675097;
+}
+.chartBar,
+.discovery {
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.chartBar strong {
+  overflow-wrap: anywhere;
+}
+.chartBar button {
+  border-color: var(--edge);
+}
+.related {
+  margin-left: auto;
+}
+article > div {
+  flex: 1;
+  min-width: 0;
+}
+.sky,
+.network {
+  height: auto;
+  display: block;
+  width: 100%;
+  background:
+    radial-gradient(ellipse at 55% 45%, #24213c55, transparent 80%),
+    radial-gradient(#39354b80 1px, transparent 1px) 0 0/24px 24px,
+    #0e0f18;
+  border-radius: 10px;
+  border: 1px solid #2b2936;
+}
+.sky {
+  touch-action: none;
+  cursor: grab;
+}
+.sky:active {
+  cursor: grabbing;
+}
+.sky circle {
+  cursor: pointer;
+  fill-opacity: 0.9;
+  stroke-width: 5px;
+  stroke-opacity: 0.25;
+  stroke: transparent;
+}
+.sky circle:hover,
+.sky circle:focus {
+  stroke: #fff;
+  fill-opacity: 1;
+}
+.sky.brush {
+  cursor: crosshair;
+}
+.brush circle {
+  pointer-events: none;
+}
+.caption {
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.legend {
+  gap: 6px;
+}
+.legend button,
+.groupCards button {
+  background: #20202b;
+  border: 1px solid #313140;
+  text-align: left;
+  min-width: 0;
+}
+.legend button {
+  padding: 5px 9px;
+  max-width: 100%;
+}
+.legend span {
+  max-width: 24ch;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.legend i,
+.groupCards i {
+  background: var(--tone);
+  flex: none;
+}
+.legend strong,
+.groupCards strong {
+  color: var(--tone);
+  margin-left: auto;
+}
+.groupCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.groupCards button {
+  padding: 16px;
+  border-left: 3px solid var(--tone);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.groupCards small {
+  margin-top: 6px;
+}
+.graphScroll,
+.matrix {
+  overflow: auto;
+  margin: 0;
+}
+.network {
+  min-width: 630px;
+}
+.network text {
+  font: 600 14px system-ui;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.network g[role="button"] {
+  fill: white;
+  cursor: pointer;
+}
+.network g[role="button"] rect {
+  fill: #232336;
+  stroke: #6a5e92;
+}
+.network g[role="button"]:is(:hover, :focus) rect {
+  fill: #463374;
+  stroke: #bc9cff;
+}
+.matrix {
+  max-height: 460px;
+}
+.matrix table {
+  width: 100%;
+  min-width: 640px;
+  font-size: 0.88rem;
+  border-spacing: 4px;
+}
+.matrix th {
+  font-weight: 500;
+  padding: 6px;
+  background: #17171e;
+}
+.matrix th:first-child {
+  max-width: min(220px, 40vw);
+  overflow-wrap: anywhere;
+  text-align: left;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.matrix thead th:first-child {
+  z-index: 3;
+}
+.matrix th small {
+  display: inline;
+}
+.matrix button {
+  width: 100%;
+  border: 0;
+  justify-content: center;
+}
+.matrix button:enabled:hover {
+  outline: 2px solid #d9cdff;
+}
+.pairLimit input {
+  accent-color: var(--accent);
+  flex: 1;
+  min-width: 44px;
+}
+.pairLimit output {
+  font-variant-numeric: tabular-nums;
+}
+.pair {
+  border-top: 1px solid var(--edge);
+  padding: 14px 0;
+  margin-top: 8px;
+}
+.pair > div {
+  flex: 1;
+  min-width: 135px;
+  overflow-wrap: anywhere;
+}
+.pair a {
+  color: #e3daff;
+  text-decoration: none;
+}
+.pair a:hover {
+  text-decoration: underline;
+}
+.pair small {
+  margin-top: 4px;
+}
+@media (max-width: 600px) {
+  .explorer {
+    padding: 10px;
+  }
+
+  .pair > div {
+    flex-basis: 100%;
+  }
+  .pair b {
+    order: 1;
+  }
+  .pair button {
+    order: 2;
+    margin-left: auto;
+  }
+  .chartBar button {
+    padding: 6px;
+  }
+  .scope {
+    font-size: 0.88rem;
+  }
+  .scope button {
+    padding: 3px;
+  }
+  .related {
+    margin-left: 0;
+  }
+  .sky {
+    min-height: 180px;
+  }
+}

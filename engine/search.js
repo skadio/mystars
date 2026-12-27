@@ -20,21 +20,27 @@ export function cutoff(months, now = new Date()) {
   d.setUTCDate(Math.min(day, end.getUTCDate()));
   return +d;
 }
+const statusMatches = (mode, flag) =>
+  mode === "only" ? !!flag : mode !== "hide" || !flag;
 export function results(rows, search, filters, vectors, queryVector) {
   const {
     query,
     months,
     languages,
-    hide,
+    archived,
+    fork,
     sort,
     mode = "hybrid",
     minSimilarity = ranking.minSimilarity,
     keywordWeight = ranking.keywordWeight,
   } = filters;
   const since = cutoff(months);
+  const selection = filters.selection && new Set(filters.selection.ids);
   let matches = rows.filter(
     (r) =>
-      !hide.some((key) => r[key]) &&
+      (!selection || selection.has(r.id)) &&
+      statusMatches(archived, r.archived) &&
+      statusMatches(fork, r.fork) &&
       r.pushed >= since &&
       (!languages.length || languages.includes(r.language)),
   );

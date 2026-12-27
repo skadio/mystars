@@ -4,7 +4,8 @@ These conventions apply to the entire repository.
 
 ## Boundaries
 
-- Keep rendering and input state in main.jsx and styling in style.css. Send plain messages to the worker. Keep network, storage, model inference, filtering and scoring out of React.
+- Keep rendering and input state in main.jsx and Explore.jsx and styling in style.css and explore.css. Send plain messages to the worker. Keep network, storage, model inference, filtering and scoring out of React.
+- Keep projections, clustering, pair comparisons and heatmap aggregation in engine/explore.js. Apply shared filters and selections before limiting results for display.
 - engine/worker.js owns the library lifecycle, Dexie tables and progress messages. Terminate the old worker on account changes. Discard stale query responses.
 - Keep engine/search.js deterministic for fixed inputs and time. Test date boundaries with an explicit UTC date. Apply health and language filters before ranking.
 - Keep GitHub access anonymous and public only. Never add credentials to the client. Preserve cached data on failed sync.

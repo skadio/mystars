@@ -8,10 +8,30 @@ Find a GitHub repository you starred even when you forget its name. Try **extrac
 
 1. Enter your public GitHub username and choose **Explore my stars**. Use the username menu to switch libraries. No password or token is required.
 2. Search immediately by keyword. As the local model indexes repositories, results also reflect the meaning of your query. Open **Hybrid** beside the search box to adjust advanced settings.
-3. Filter by language, archive status, disabled status, forks or last push. Sort by relevance, star count or recent code activity.
+3. Filter by language, archive status, forks or last push. StarLens automatically excludes disabled repositories from all tabs and counts. Sort by relevance, star count or recent code activity.
 4. Use **Sync** to refresh. Opening a library older than 24 hours also triggers a refresh.
 
 A last push is a proxy for code activity. A stable library can go years without one.
+
+## Repository health filters
+
+Set **Archived** and **Forks** independently to All, Hide or Only. Choose Only for both to find archived forks. Reset restores both to All.
+
+Star counts are read-only. Manage your stars directly on GitHub, then use **Sync** to refresh the library.
+
+## Explore your stars
+
+All six tabs share the query, filters and selected repositories. The panel icon beside Search hides or restores the filters without changing them. Try **Heatmap**, select a cluster and activity range, then switch to **Search** to read the matching descriptions. **Back** restores the previous selection. Clear the selection to return to all matches. Selections last until you reload or change accounts.
+
+| View | What to try |
+| --- | --- |
+| Galaxy | Zoom, pan or use **Select area** to draw a rectangle. Click a point in pan mode to open its graph. |
+| Clusters | Pick a group automatically named from distinctive repository metadata. |
+| Graph | Click a neighbor to recenter the graph or select the neighborhood to inspect it in Search. |
+| Heatmap | Select a cluster and time since the last push. Repositories awaiting clustering appear under Unclustered. |
+| Overlap | Adjust the minimum similarity and choose **Compare** to see a pair in Search. |
+
+Use **Find similar** directly on a search result. It looks within current matches, so broaden the query if you only have one result.
 
 ## Advanced search
 
@@ -98,7 +118,7 @@ flowchart TD
 | --- | --- |
 | Full owner/repo name, description, primary language, topics | Keyword index and one embedding per repository |
 | Repository ID | Deduplication and vector lookup |
-| Last push, archived, disabled, fork | Activity and status filters |
+| Last push, archived, fork | Activity and status filters |
 | Star count, avatar URL | Popularity sorting and display |
 
 The worker joins the four searchable fields with spaces. For example, a repository might produce `example/reader Extract text from scanned documents Python ocr pdf`. Sparse descriptions and missing topics limit what the model can infer. The app never downloads repository READMEs, source files or issues.
@@ -161,6 +181,29 @@ Click **Sync** to see the change immediately, or reopen the library once its sna
 | Star count, push date or archive state changes | Update metadata and keep the vector |
 | Unstar a repository | Remove it from results on sync. Its stored vector remains available for reuse |
 | Close the tab midway | Each completed vector is saved individually. Reopening resumes outstanding work |
+
+### How the views are linked
+
+```mermaid
+flowchart LR
+  A[Library] --> B[Query, filters and selected IDs]
+  B --> C[Ranked search results]
+  B --> D[Heatmap]
+  B --> E[Graph and overlap]
+  A --> F[Local embeddings]
+  F --> E
+  F --> G[UMAP and spherical k-means]
+  G --> D
+  G --> H[Visible points and groups]
+  B --> H
+  D & E & H -->|Select IDs| B
+```
+
+The worker loads engine/explore.js on demand. It projects the indexed library into two dimensions with UMAP and clusters the original vectors with spherical k-means (up to 16 groups). Cluster labels skip programming languages and common framework names from exploration.genericTerms. Heatmap rows use the same cluster IDs as Galaxy and Clusters. Filters hide points without moving the others. Positions and groups can change as indexing progresses. Map proximity is approximate.
+
+The graph uses cosine similarity on the original vectors to find up to eight neighbors. Extra links connect neighbors scoring at least 0.55. Overlap checks each unordered pair of indexed matches once per scan, counts scores at or above the cutoff (default 0.72) and shows the top 40. Halving the number of matches roughly quarters the pair comparisons. Similar descriptions suggest alternatives but cannot establish duplicate functionality.
+
+These calculations run in the browser using the existing cache. No additional service receives queries, selections or vectors. Explore defaults live in engine/config.js.
 
 ### Configuration
 

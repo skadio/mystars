@@ -4,7 +4,7 @@ import { stars, validUser } from "./github.js";
 import { index, results, cutoff } from "./search.js";
 import { ranking, model, github, legacyModel } from "./config.js";
 import { vectorFormat, reusable } from "./model.js";
-const rows = ["ocr", "old", "archived", "disabled", "fork"].map((name, id) => ({
+const rows = ["ocr", "old", "archived", "fork"].map((name, id) => ({
   id,
   name,
   description: "",
@@ -17,7 +17,8 @@ const search = index(rows);
 const filters = {
   months: 12,
   languages: [],
-  hide: ["archived", "disabled", "fork"],
+  archived: "hide",
+  fork: "hide",
   sort: "auto",
   query: "",
 };
@@ -45,12 +46,15 @@ test("keywords and language", () => {
 });
 test("month end", () =>
   assert.equal(cutoff(1, new Date("2024-03-31")), Date.parse("2024-02-29")));
-test("paged import skips private and duplicate repositories", async () => {
+test("paged import skips private, disabled and duplicate repositories", async () => {
   const page = Array.from({ length: github.pageSize }, (_, id) => ({
     id,
     owner: {},
   }));
-  const pages = [page, [page[0], { private: true }]];
+  const pages = [
+    page,
+    [page[0], { private: true }, { id: -1, disabled: true, owner: {} }],
+  ];
   assert.equal(
     (
       await stars(
@@ -159,4 +163,19 @@ test("empty usernames cannot start a public import", async () => {
   );
   assert.equal(requested, false);
   assert.equal(validUser(undefined), false);
+});
+
+test("only archived and only forks can be combined", () => {
+  const data = [
+    ...rows,
+    { id: 7, name: "both", archived: true, fork: true, pushed: 1 },
+  ];
+  const ids = (archived, fork) =>
+    results(data, index(data), { ...filters, months: 0, archived, fork })
+      .map((r) => r.id)
+      .sort();
+  assert.deepEqual(ids("only", "all"), [2, 7]);
+  assert.deepEqual(ids("all", "only"), [3, 7]);
+  assert.deepEqual(ids("only", "only"), [7]);
+  assert.deepEqual(ids("hide", "only"), [3]);
 });

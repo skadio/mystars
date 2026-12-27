@@ -62,7 +62,7 @@ async function openLibrary(user, refresh) {
       send({ warning: e.message + " " + messages.cached });
     }
   }
-  rows = library.data;
+  rows = library.data.filter((r) => !r.disabled); // Older caches include disabled repos.
   search = index(rows);
   const counts = new Map();
   for (const r of rows)
@@ -75,6 +75,51 @@ async function openLibrary(user, refresh) {
   if (rows.length) prepare();
 }
 let lastQuery, lastVector;
+let map = [],
+  nextLayout = 0,
+  lastPairs;
+async function linked(items, data) {
+  const { view, focus, overlap } = data;
+  if (!view) return {};
+  const { atlas, heatmap, neighborhood, overlaps } =
+    await import("./explore.js");
+
+  if (view === "Graph" || view === "Similar")
+    return { graph: neighborhood(items, vectors, focus) };
+  if (view === "Overlap") {
+    const key = [vectors.size, overlap, ...items.map((r) => r.id)].join(":");
+    if (lastPairs?.key !== key)
+      lastPairs = { key, value: overlaps(items, vectors, overlap) };
+    return { overlaps: lastPairs.value };
+  }
+  // Always project the whole library so filtering never changes coordinates.
+  if (
+    vectors.size &&
+    (vectors.size >= nextLayout ||
+      (vectors.size === rows.length && map.length !== rows.length))
+  ) {
+    map = atlas(rows, vectors);
+    nextLayout = Math.max(30, map.length * 2);
+  }
+  if (view === "Heatmap") return { heat: heatmap(items, map) };
+  const ids = new Set(items.map((r) => r.id));
+  const points = map.filter((p) => ids.has(p.id));
+  const groups = new Map();
+  for (const p of points) {
+    if (!groups.has(p.group))
+      groups.set(p.group, {
+        id: p.group,
+        name: p.topic,
+        terms: p.terms,
+        ids: [],
+      });
+    groups.get(p.group).ids.push(p.id);
+  }
+  return {
+    points,
+    groups: [...groups.values()].sort((a, b) => b.ids.length - a.ids.length),
+  };
+}
 onmessage = async ({ data }) => {
   try {
     if (data.clear) {
@@ -102,7 +147,23 @@ onmessage = async ({ data }) => {
     }
     if (current !== revision) return;
     const items = results(rows, search, data, vectors, vector);
-    send({ items: items.slice(0, data.limit), count: items.length });
+    let visual = {};
+    try {
+      visual = await linked(items, data);
+    } catch {
+      visual = { failed: true };
+    }
+    if (current === revision)
+      send({
+        view: data.view,
+        visual,
+        items: items.slice(0, data.limit),
+        count: items.length,
+        indexedIds: items
+          .slice(0, data.limit)
+          .filter((r) => vectors.has(r.id))
+          .map((r) => r.id),
+      });
   } catch (e) {
     send({ error: e.message });
   }

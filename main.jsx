@@ -7,6 +7,7 @@ import {
   Search,
   Settings2,
   SlidersHorizontal,
+  PanelLeft,
   ArrowUpDown,
   GitCommitHorizontal,
   ArrowUpRight,
@@ -15,6 +16,7 @@ import {
   CodeXml,
 } from "lucide-react";
 import "./style.css";
+import { Explore, Scope } from "./Explore";
 import { validUser } from "./engine/github.js";
 
 import {
@@ -46,7 +48,7 @@ function age(time) {
         : [days, labels.day];
   return n + " " + unit + (n > 1 ? "s" : "") + labels.ago;
 }
-function Repo({ r }) {
+function Repo({ r, related, indexed }) {
   const [owner, name] = r.name.split("/");
   return (
     <article>
@@ -79,6 +81,11 @@ function Repo({ r }) {
             <GitCommitHorizontal size={17} />
             {labels.push} {age(r.pushed)}
           </span>
+          {indexed && (
+            <button className="link related" onClick={() => related(r.id)}>
+              Find similar
+            </button>
+          )}
         </footer>
       </div>
     </article>
@@ -102,7 +109,7 @@ function Filters({ f, set, languages }) {
     );
   }
   return (
-    <aside>
+    <aside id="filters">
       <div className="row">
         <strong>
           <SlidersHorizontal />
@@ -110,7 +117,14 @@ function Filters({ f, set, languages }) {
         </strong>
         <button
           className="link"
-          onClick={() => set({ months: 0, hide: [], languages: [] })}
+          onClick={() =>
+            set({
+              months: 0,
+              archived: defaults.archived,
+              fork: defaults.fork,
+              languages: [],
+            })
+          }
         >
           {labels.reset}
         </button>
@@ -120,10 +134,19 @@ function Filters({ f, set, languages }) {
           <Activity />
           {labels.health}
         </h3>
-        {Object.keys(ui.hide).map((k) => (
-          <label key={k}>
-            {check("hide", k)}
-            {ui.hide[k]}
+        {Object.entries(ui.health).map(([key, label]) => (
+          <label className="date" key={key}>
+            {key === "fork" ? "Forks" : label}
+            <select
+              value={f[key]}
+              onChange={(e) => set({ [key]: e.target.value })}
+            >
+              {Object.entries(ui.healthModes).map(([value, text]) => (
+                <option key={value} value={value}>
+                  {text}
+                </option>
+              ))}
+            </select>
           </label>
         ))}
         <label className="date">
@@ -272,7 +295,38 @@ function Welcome({ submit }) {
     </main>
   );
 }
+const homeCamera = { x: 0, y: 0, z: 1 };
 function App() {
+  const [tab, show] = useState("Search");
+
+  const [similar, showSimilar] = useState(false);
+  const [history, remember] = useState([]);
+  const [camera, setCamera] = useState(homeCamera);
+  const view = tab === "Search" ? (similar ? "Similar" : null) : tab;
+  function select(next) {
+    remember(next);
+    set({ selection: next.at(-1) || null, focus: null });
+    showSimilar(false);
+    setCamera(homeCamera);
+  }
+  function pick(name, ids) {
+    select([...history, { name, ids }]);
+    if (view === "Overlap" || view === "Similar") show("Search");
+  }
+  function related(id) {
+    set({ focus: id });
+    showSimilar(true);
+    show("Search");
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  function resetContext() {
+    show("Search");
+
+    remember([]);
+    showSimilar(false);
+    setCamera(homeCamera);
+    update(defaults);
+  }
   const [advanced, expand] = useState(false);
   const [clearing, clear] = useState(false);
 
@@ -284,7 +338,24 @@ function App() {
   const [sync, reload] = useState(0);
   const [f, update] = useState(defaults);
   const [state, receive] = useState({});
-  const [mobile, toggle] = useState(false);
+  const [filtersOpen, toggle] = useState(() => window.innerWidth > 840);
+  const searchBox = useRef();
+  useEffect(() => {
+    if (!advanced) return;
+    const close = (e) => {
+      if (
+        e.key === "Escape" ||
+        (e.type === "pointerdown" && !searchBox.current?.contains(e.target))
+      )
+        expand(false);
+    };
+    document.addEventListener("keydown", close);
+    document.addEventListener("pointerdown", close);
+    return () => {
+      document.removeEventListener("keydown", close);
+      document.removeEventListener("pointerdown", close);
+    };
+  }, [advanced]);
   const worker = useRef(),
     dialog = useRef();
   const set = (patch) =>
@@ -311,20 +382,20 @@ function App() {
   useEffect(() => {
     if (!user || clearing || state.total == null) return;
     const timer = setTimeout(
-      () => worker.current.postMessage({ ...f, query: f.query.trim() }),
+      () => worker.current.postMessage({ ...f, view, query: f.query.trim() }),
       ui.debounceMs,
     );
     return () => clearTimeout(timer);
-  }, [state.total, state.ready, state.indexed, f, clearing]);
+  }, [state.total, state.ready, state.indexed, f, clearing, view, user]);
   function clearData() {
     if (!window.confirm(labels.confirmClear)) return;
     localStorage.removeItem(storage.userKey);
     dialog.current.close();
     expand(false);
-    toggle(false);
+    toggle(window.innerWidth > 840);
     change("");
     reload(0);
-    update(defaults);
+    resetContext();
     clear(true);
   }
   function submit(e) {
@@ -334,10 +405,11 @@ function App() {
       receive({});
       change(value);
       reload(0);
-      update(defaults);
+      resetContext();
     }
     dialog.current?.close();
   }
+  const count = state.count ?? state.total;
   if (clearing)
     return (
       <main className="welcome" role="status">
@@ -353,30 +425,67 @@ function App() {
             <Star />
             {ui.title}
           </strong>
-          <button
-            className="sync"
-            onClick={() => reload(sync + 1)}
-            title={
-              state.time
-                ? labels.synced + new Date(state.time).toLocaleString()
-                : labels.refresh
-            }
-          >
-            <RefreshCw />
-            {labels.sync}
-          </button>
-          <button
-            className="account"
-            onClick={() => dialog.current.showModal()}
-          >
-            <img
-              crossOrigin="anonymous"
-              src={github.avatars + user + "?s=" + ui.userAvatar}
-              alt=""
-            />
-            {user}
-            <ChevronDown />
-          </button>
+          <div className="searchBox" ref={searchBox}>
+            <div className="search">
+              <Search />
+              <input
+                autoComplete="off"
+                spellCheck={false}
+                aria-label={labels.search}
+                placeholder={labels.placeholder}
+                value={f.query}
+                onChange={(e) => set({ query: e.target.value })}
+              />
+              {f.query && (
+                <button
+                  aria-label={labels.clearSearch}
+                  onClick={() => set({ query: "" })}
+                >
+                  <X />
+                </button>
+              )}
+              <button
+                className="settings"
+                aria-label={labels.advanced}
+                aria-expanded={advanced}
+                aria-controls="advanced"
+                onClick={() => {
+                  expand(!advanced);
+                }}
+              >
+                <Settings2 />
+                {labels.modes[f.mode]}
+                <ChevronDown />
+              </button>
+            </div>
+            {advanced && <Advanced f={f} set={set} />}
+          </div>
+          <div className="accountTools">
+            <button
+              className="sync"
+              onClick={() => reload(sync + 1)}
+              title={
+                state.time
+                  ? labels.synced + new Date(state.time).toLocaleString()
+                  : labels.refresh
+              }
+            >
+              <RefreshCw />
+              {labels.sync}
+            </button>
+            <button
+              className="account"
+              onClick={() => dialog.current.showModal()}
+            >
+              <img
+                crossOrigin="anonymous"
+                src={github.avatars + user + "?s=" + ui.userAvatar}
+                alt=""
+              />
+              <span>{user}</span>
+              <ChevronDown />
+            </button>
+          </div>
         </nav>
       </header>
       <dialog ref={dialog}>
@@ -397,70 +506,83 @@ function App() {
           </button>
         )}
       </dialog>
-      <main className={mobile ? "open" : ""}>
-        <Filters f={f} set={set} languages={state.languages || []} />
-        <div className="library">
-          <h1>
-            {labels.heading}{" "}
-            {state.total != null && <b>{state.total.toLocaleString()}</b>}
-          </h1>
-          <div className="search">
-            <Search />
-            <input
-              autoComplete="off"
-              spellCheck={false}
-              aria-label={labels.search}
-              placeholder={labels.placeholder}
-              value={f.query}
-              onChange={(e) => set({ query: e.target.value })}
-            />
-            {f.query && (
+      <main className={filtersOpen ? "open" : "wide"}>
+        {filtersOpen && (
+          <Filters f={f} set={set} languages={state.languages || []} />
+        )}
+        <div className="topTabs">
+          <button
+            aria-controls="filters"
+            aria-expanded={filtersOpen}
+            title={filtersOpen ? "Hide filters" : "Show filters"}
+            aria-label={filtersOpen ? "Hide filters" : "Show filters"}
+            onClick={() => toggle(!filtersOpen)}
+          >
+            <PanelLeft />
+          </button>
+          <div className="tabLinks">
+            {[
+              "Search",
+              "Galaxy",
+              "Clusters",
+              "Graph",
+              "Heatmap",
+              "Overlap",
+            ].map((name) => (
               <button
-                aria-label={labels.clearSearch}
-                onClick={() => set({ query: "" })}
+                key={name}
+                aria-pressed={tab === name}
+                onClick={() => show(name)}
               >
-                <X />
+                {name}
               </button>
-            )}
-            <button
-              className="settings"
-              aria-label={labels.advanced}
-              aria-expanded={advanced}
-              aria-controls="advanced"
-              onClick={() => expand(!advanced)}
+            ))}
+          </div>
+          {state.total != null && (
+            <b role="status">
+              {count.toLocaleString()} {count === 1 ? "repo" : "repos"}
+            </b>
+          )}
+          <div className="sort">
+            <ArrowUpDown />
+            <select
+              aria-label={labels.sort}
+              value={f.sort}
+              onChange={(e) => set({ sort: e.target.value })}
             >
-              <Settings2 />
-              {labels.modes[f.mode]}
-              <ChevronDown />
-            </button>
+              <option value="auto">
+                {f.query ? labels.best : labels.recent}
+              </option>
+              <option value="stars">{labels.popular}</option>
+              <option value="pushed">{labels.pushed}</option>
+            </select>
           </div>
-          {advanced && <Advanced f={f} set={set} />}
-          <div className="row tools">
-            <button className="mobile" onClick={() => toggle(!mobile)}>
-              <SlidersHorizontal />
-              {labels.filters}
+        </div>
+        <div className="library">
+          <Scope
+            history={history}
+            undo={() => select(history.slice(0, -1))}
+            clear={() => select([])}
+            count={state.count ?? 0}
+          />
+          {state.status === messages.fallback && (
+            <small role="status">{state.status}</small>
+          )}
+          {view === "Similar" && (
+            <button className="link" onClick={() => showSimilar(false)}>
+              Close similar projects
+              <X />
             </button>
-            <small role="status">
-              {state.count != null && state.count !== state.total
-                ? state.count + labels.results
-                : ""}
-              {f.mode === "keyword" ? labels.keyword : state.status}
-            </small>
-            <div className="sort">
-              <ArrowUpDown />
-              <select
-                aria-label={labels.sort}
-                value={f.sort}
-                onChange={(e) => set({ sort: e.target.value })}
-              >
-                <option value="auto">
-                  {f.query ? labels.best : labels.recent}
-                </option>
-                <option value="stars">{labels.popular}</option>
-                <option value="pushed">{labels.pushed}</option>
-              </select>
-            </div>
-          </div>
+          )}
+          {view && state.items && (
+            <Explore
+              {...{ view, f, set, pick, camera, setCamera }}
+              change={show}
+              count={state.count}
+              indexed={state.indexed}
+              visual={view === state.view ? state.visual : undefined}
+            />
+          )}
           {state.warning && <p>{state.warning}</p>}
           {state.error ? (
             <section role="alert">
@@ -475,20 +597,31 @@ function App() {
             f.query.trim() &&
             !state.ready &&
             state.total ? (
-            <section>{state.status || labels.waiting}</section>
+            <section>
+              {state.status === messages.ready
+                ? labels.waiting
+                : state.status || labels.waiting}
+            </section>
           ) : state.items.length === 0 ? (
             <section>
               {state.total ? labels.none : labels.empty}
               <button
                 onClick={() =>
-                  state.total ? update(defaults) : dialog.current.showModal()
+                  state.total ? resetContext() : dialog.current.showModal()
                 }
               >
                 {state.total ? labels.clear : labels.switchLibrary}
               </button>
             </section>
           ) : (
-            state.items.map((r) => <Repo key={r.id} r={r} />)
+            state.items.map((r) => (
+              <Repo
+                key={r.id}
+                r={r}
+                indexed={state.indexedIds?.includes(r.id)}
+                related={related}
+              />
+            ))
           )}
           {state.count > f.limit && (
             <button onClick={() => set({ limit: f.limit + defaults.limit })}>

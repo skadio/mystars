@@ -12,7 +12,7 @@ export async function stars(user, progress, request = fetch) {
   for (let page = 1; ; page++) {
     const res = await request(
       `${github.api}/users/${user}/starred?per_page=${github.pageSize}&page=${page}&sort=${github.order}&direction=${github.direction}`,
-      { credentials: "omit", referrerPolicy: "no-referrer" },
+      { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" },
     );
     if (!res.ok)
       throw Error(
@@ -24,7 +24,7 @@ export async function stars(user, progress, request = fetch) {
       );
     const rows = await res.json();
     for (const r of rows) {
-      if (r.private) continue;
+      if (r.private || r.disabled) continue;
       repos.set(r.id, {
         id: r.id,
         name: r.full_name,
@@ -35,7 +35,6 @@ export async function stars(user, progress, request = fetch) {
         stars: r.stargazers_count,
         pushed: Date.parse(r.pushed_at) || 0,
         archived: r.archived,
-        disabled: r.disabled,
         fork: r.fork,
       });
     }

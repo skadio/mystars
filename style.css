@@ -105,7 +105,7 @@ nav {
   letter-spacing: -1px;
   margin-right: auto;
 }
-.brand svg {
+.brand > svg {
   width: 29px;
   height: 29px;
   fill: var(--accent);
@@ -549,4 +549,113 @@ dialog::backdrop {
 .intro small {
   display: block;
   text-wrap: balance;
+}
+
+.repoLink {
+  display: flex;
+  color: var(--muted);
+  padding: 4px;
+}
+.repoLink svg {
+  width: 21px;
+  height: 21px;
+}
+.repoLink:hover,
+.siteFooter a:hover {
+  color: white;
+}
+.healthFilters {
+  margin-top: 10px;
+  padding-top: 0;
+}
+.healthFilters fieldset {
+  border: 0;
+  padding: 0;
+  margin: 12px 0 0;
+  min-width: 0;
+}
+.healthFilters legend {
+  padding: 0;
+  color: #cccdd9;
+  font-size: 0.94rem;
+}
+.segments {
+  display: flex;
+  padding: 3px;
+  background: #1b1c23;
+  border: 1px solid var(--edge);
+  border-radius: 99px;
+  margin-top: 5px;
+}
+.segments label {
+  flex: 1;
+  margin: 0;
+  position: relative;
+}
+.segments input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.segments span {
+  width: 100%;
+  border-radius: 99px;
+  text-align: center;
+  padding: 4px 0;
+  font-size: 0.85rem;
+}
+.segments label:hover span {
+  background: #282933;
+}
+.segments input:checked + span {
+  background: #443469;
+  color: #e2d6ff;
+  font-weight: 600;
+}
+.segments input:focus-visible + span {
+  outline: 2px solid var(--accent);
+}
+.graphRepo {
+  cursor: pointer;
+}
+.graphRepo[data-center],
+.graphRepo:hover {
+  border-color: var(--accent);
+}
+.related {
+  display: flex;
+  gap: 15px;
+}
+.related button:disabled {
+  color: var(--muted);
+  cursor: wait;
+}
+.siteFooter {
+  width: min(1160px, 92%);
+  margin: 12px auto 0;
+  padding: 20px 0 28px;
+  border-top: 1px solid var(--edge);
+  display: grid;
+  gap: 8px;
+}
+.siteFooter div {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.siteFooter a {
+  color: var(--accent);
+  text-decoration: none;
+}
+@media (max-width: 420px) {
+  nav .brand {
+    gap: 5px;
+  }
+  .accountTools .account svg {
+    display: none;
+  }
 }

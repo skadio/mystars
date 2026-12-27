@@ -481,7 +481,7 @@ export function Explore({
       <>
         <small>
           Topic labels come from distinctive words and GitHub topics. Select a
-          cluster to narrow both tabs.
+          cluster to narrow all tabs.
         </small>
         <Groups groups={visual.groups} pick={pick} />
       </>

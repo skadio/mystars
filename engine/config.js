@@ -10,9 +10,15 @@ export const github = {
   usernamePattern: "[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*",
   unknownLanguage: "Other",
 };
+export const project = {
+  repository: github.web + "/skadio/starlens",
+  website: "https://skadio.github.io/",
+  licensePath: "/blob/main/LICENSE",
+};
+const database = "starlensdb";
 export const storage = {
-  database: "mystarsdb",
-  userKey: "mystarsdb.user",
+  database,
+  userKey: database + ".user",
   refreshHours: 24,
 };
 // Fixed identity for pre-config records. Change model below, not this migration.
@@ -65,7 +71,8 @@ export const exploration = {
     "python python2 python3 pytorch torch tensorflow keras jax numpy pandas scipy scikit sklearn jupyter notebook notebooks javascript typescript java rust golang ruby swift kotlin scala shell bash cpp csharp html css react node nodejs django flask linux windows macos hacktoberfest awesome api package tool libraries projects simple easy written implementation fast high performance building free use".split(
       " ",
     ),
-  maxGroups: 16,
+  initialGroups: 16,
+  maxClusterSize: 30,
   iterations: 14,
   neighbors: 14,
   epochs: 150,
@@ -170,7 +177,19 @@ export const labels = {
   switchLibrary: "Switch library",
   filters: "Filters",
   reset: "Reset",
-  health: "Repository health",
+  forks: "Forks",
+  similar: "Find similar",
+  openGraph: "Open graph",
+  repository: "StarLens on GitHub",
+  license: "Apache 2.0",
+  website: "skadio.github.io",
+  runtime:
+    "Runs " +
+    (model.quantized ? "quantized " : "") +
+    model.name.split("/").at(-1) +
+    " locally through Transformers.js and ONNX Runtime Web using WebAssembly.",
+  privacyNote:
+    "No sign-in, passwords or tokens. StarLens stores no GitHub credentials and keeps your search text on your device.",
   lastPush: "Last push",
   languages: "Languages",
   sync: "Sync",
@@ -187,9 +206,16 @@ export const labels = {
   waiting: "Waiting for local embeddings…",
   privacy:
     "Public stars and vectors are cached in this browser. Shared device? Clear the local library when finished.",
+  download: "Download local database",
+  downloading: "Preparing download…",
+  downloadNote:
+    "JSON includes all cached usernames, public stars and saved vectors.",
+  downloadError: "Could not export the database. Try again.",
   clearData: "Clear local libraries",
   confirmClear:
-    "Remove libraries and vectors in mystarsdb from this browser? This leaves your GitHub stars unchanged.",
+    "Remove libraries and vectors in " +
+    storage.database +
+    " from this browser? This leaves your GitHub stars unchanged.",
   clearing: "Clearing local libraries…",
   clearFailed: "Close other StarLens tabs and try again.",
   popular: "Most stars",

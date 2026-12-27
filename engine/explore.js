@@ -123,16 +123,51 @@ function project(points) {
   return layout;
 }
 
+// Split oversized topics using their original vectors. Identical vectors
+// cannot be separated by cosine distance, so keep their stable ID order.
+export function cluster(points) {
+  const initial = partition(
+    points,
+    Math.min(cfg.initialGroups, Math.ceil(Math.sqrt(points.length / 3))),
+  );
+  const pending = [];
+  initial.forEach((g, i) => (pending[g] ??= []).push(i));
+  const groups = new Array(points.length);
+  let id = 0;
+  for (const ids of pending) {
+    if (!ids) continue;
+    if (ids.length <= cfg.maxClusterSize) {
+      for (const i of ids) groups[i] = id;
+      id++;
+      continue;
+    }
+    const split = partition(
+      ids.map((i) => points[i]),
+      2,
+    );
+    const parts = [[], []];
+    ids.forEach((i, j) => parts[split[j]].push(i));
+    if (parts.every((part) => part.length)) pending.push(...parts);
+    else {
+      const mid = Math.ceil(ids.length / 2);
+      pending.push(ids.slice(0, mid), ids.slice(mid));
+    }
+  }
+  return groups;
+}
+
 export function atlas(rows, vectors) {
   const docs = rows
     .filter((r) => vectors.has(r.id))
     .sort((a, b) => a.id - b.id);
   const points = docs.map((r) => vectors.get(r.id));
-  const groups = partition(
-    points,
-    Math.min(cfg.maxGroups, Math.ceil(Math.sqrt(points.length / 3))),
-  );
+  const groups = cluster(points);
   const names = describe(docs, groups);
+  const used = new Set();
+  for (const [id, label] of names) {
+    if (used.has(label.name)) label.name += " · " + (id + 1);
+    used.add(label.name);
+  }
   const xy = project(points);
   return docs.map((r, i) => ({
     id: r.id,

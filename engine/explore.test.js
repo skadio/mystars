@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   atlas,
+  cluster,
   partition,
   heatmap,
   neighborhood,
@@ -114,4 +115,20 @@ test("cluster terms exclude programming languages and generic frameworks", () =>
   ];
   assert.deepEqual(atlas(data, vectors)[0].terms, ["solver"]);
   assert.equal(heatmap(data, []).lines[0].name, "Unclustered");
+});
+
+test("clusters obey the size limit even with identical vectors", () => {
+  const limit = exploration.maxClusterSize;
+  for (const same of [true, false]) {
+    const points = Array.from({ length: limit * 4 + 1 }, (_, i) =>
+      same || i < limit * 2 ? [1, 0] : [Math.cos(i), Math.sin(i)],
+    );
+    const groups = cluster(points);
+    assert.deepEqual(groups, cluster(points));
+    assert.equal(groups.length, points.length);
+    for (const group of new Set(groups)) {
+      assert.ok(Number.isInteger(group));
+      assert.ok(groups.filter((g) => g === group).length <= limit);
+    }
+  }
 });

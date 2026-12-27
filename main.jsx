@@ -12,7 +12,6 @@ import {
   GitCommitHorizontal,
   ArrowUpRight,
   X,
-  Activity,
   CodeXml,
 } from "lucide-react";
 import "./style.css";
@@ -21,6 +20,7 @@ import { validUser } from "./engine/github.js";
 
 import {
   ui,
+  project,
   defaults,
   colors,
   github,
@@ -48,10 +48,24 @@ function age(time) {
         : [days, labels.day];
   return n + " " + unit + (n > 1 ? "s" : "") + labels.ago;
 }
-function Repo({ r, related, indexed }) {
+function Repo({ r, related, indexed, graph, center }) {
   const [owner, name] = r.name.split("/");
   return (
-    <article>
+    <article
+      className={graph && indexed ? "graphRepo" : undefined}
+      data-center={center || undefined}
+      onClick={
+        graph && indexed
+          ? (e) => {
+              if (
+                !e.target.closest("a,button") &&
+                !window.getSelection()?.toString()
+              )
+                related(r.id, true);
+            }
+          : undefined
+      }
+    >
       <img
         crossOrigin="anonymous"
         loading="lazy"
@@ -81,11 +95,22 @@ function Repo({ r, related, indexed }) {
             <GitCommitHorizontal size={17} />
             {labels.push} {age(r.pushed)}
           </span>
-          {indexed && (
-            <button className="link related" onClick={() => related(r.id)}>
-              Find similar
+          <div className="related">
+            <button
+              className="link"
+              disabled={!indexed}
+              onClick={() => related(r.id)}
+            >
+              {labels.similar}
             </button>
-          )}
+            <button
+              className="link"
+              disabled={!indexed}
+              onClick={() => related(r.id, true)}
+            >
+              {labels.openGraph}
+            </button>
+          </div>
         </footer>
       </div>
     </article>
@@ -129,25 +154,25 @@ function Filters({ f, set, languages }) {
           {labels.reset}
         </button>
       </div>
-      <section>
-        <h3>
-          <Activity />
-          {labels.health}
-        </h3>
+      <section className="healthFilters">
         {Object.entries(ui.health).map(([key, label]) => (
-          <label className="date" key={key}>
-            {key === "fork" ? "Forks" : label}
-            <select
-              value={f[key]}
-              onChange={(e) => set({ [key]: e.target.value })}
-            >
+          <fieldset key={key}>
+            <legend>{key === "fork" ? labels.forks : label}</legend>
+            <div className="segments">
               {Object.entries(ui.healthModes).map(([value, text]) => (
-                <option key={value} value={value}>
-                  {text}
-                </option>
+                <label key={value}>
+                  <input
+                    type="radio"
+                    name={key}
+                    value={value}
+                    checked={f[key] === value}
+                    onChange={() => set({ [key]: value })}
+                  />
+                  <span>{text}</span>
+                </label>
               ))}
-            </select>
-          </label>
+            </div>
+          </fieldset>
         ))}
         <label className="date">
           {labels.lastPush}
@@ -313,10 +338,10 @@ function App() {
     select([...history, { name, ids }]);
     if (view === "Overlap" || view === "Similar") show("Search");
   }
-  function related(id) {
-    set({ focus: id });
-    showSimilar(true);
-    show("Search");
+  function related(id, graph = false) {
+    update((prev) => ({ ...prev, focus: id }));
+    showSimilar(!graph);
+    show(graph ? "Graph" : "Search");
     window.scrollTo({ top: 0, behavior: "instant" });
   }
   function resetContext() {
@@ -368,6 +393,24 @@ function App() {
     });
     worker.current = w;
     w.onmessage = ({ data }) => {
+      if (data.file) {
+        const link = document.createElement("a");
+        const url = URL.createObjectURL(data.file);
+        link.href = url;
+        link.download = storage.database + ".json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        receive((prev) => ({ ...prev, downloading: false }));
+        return;
+      }
+      if (data.downloadFailed) {
+        receive((prev) => ({
+          ...prev,
+          downloading: false,
+          downloadFailed: true,
+        }));
+        return;
+      }
       if (data.cleared) {
         clear(false);
         return;
@@ -424,6 +467,18 @@ function App() {
           <strong className="brand">
             <Star />
             {ui.title}
+            <a
+              className="repoLink"
+              href={project.repository}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={labels.repository}
+              title={labels.repository}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
+                <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38l-.01-1.49c-2.23.49-2.7-.95-2.7-.95-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z" />
+              </svg>
+            </a>
           </strong>
           <div className="searchBox" ref={searchBox}>
             <div className="search">
@@ -500,6 +555,22 @@ function App() {
           </div>
         </form>
         <p className="privacy">{labels.privacy}</p>
+        <button
+          className="link"
+          disabled={state.downloading || state.total == null}
+          onClick={() => {
+            receive((prev) => ({
+              ...prev,
+              downloading: true,
+              downloadFailed: false,
+            }));
+            worker.current.postMessage({ download: true });
+          }}
+        >
+          {state.downloading ? labels.downloading : labels.download}
+        </button>
+        <small>{labels.downloadNote}</small>
+        {state.downloadFailed && <p role="alert">{labels.downloadError}</p>}
         {!clearing && (
           <button className="link" onClick={clearData}>
             {labels.clearData}
@@ -620,6 +691,10 @@ function App() {
                 r={r}
                 indexed={state.indexedIds?.includes(r.id)}
                 related={related}
+                graph={view === "Graph"}
+                center={
+                  view === "Graph" && state.visual?.graph?.center?.id === r.id
+                }
               />
             ))
           )}
@@ -630,6 +705,18 @@ function App() {
           )}
         </div>
       </main>
+      <footer className="siteFooter">
+        <div>
+          <a href={project.website}>{labels.website}</a>
+          <a href={project.repository}>{labels.repository}</a>
+          <a href={project.repository + project.licensePath}>
+            {labels.license}
+          </a>
+        </div>
+        <small>
+          {labels.runtime} {labels.privacyNote}
+        </small>
+      </footer>
     </>
   );
 }

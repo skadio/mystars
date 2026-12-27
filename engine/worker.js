@@ -1,3 +1,4 @@
+import { snapshot } from "./snapshot.js";
 import { storage, ui, messages } from "./config.js";
 import Dexie from "dexie";
 import { stars } from "./github";
@@ -122,6 +123,20 @@ async function linked(items, data) {
 }
 onmessage = async ({ data }) => {
   try {
+    if (data.download) {
+      try {
+        const [libraries, minilm] = await db.transaction(
+          "r",
+          db.libraries,
+          db.minilm,
+          () => Promise.all([db.libraries.toArray(), db.minilm.toArray()]),
+        );
+        send({ file: snapshot(libraries, minilm) });
+      } catch {
+        send({ downloadFailed: true });
+      }
+      return;
+    }
     if (data.clear) {
       db.on("blocked", () => send({ blocked: true }));
       await db.delete();

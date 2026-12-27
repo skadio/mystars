@@ -13,9 +13,11 @@ Find a GitHub repository you starred even when you forget its name. Try **extrac
 
 A last push is a proxy for code activity. A stable library can go years without one.
 
+The GitHub icon beside the logo opens the source repository. The footer links to [the author](https://skadio.github.io/), [the source](https://github.com/skadio/starlens) and the [Apache 2.0 license](LICENSE).
+
 ## Repository health filters
 
-Set **Archived** and **Forks** independently to All, Hide or Only. Choose Only for both to find archived forks. Reset restores both to All.
+Use the one-click pill controls to set **Archived** and **Forks** independently to All, Hide or Only. Choose Only for both to find archived forks. Reset restores both to All.
 
 Star counts are read-only. Manage your stars directly on GitHub, then use **Sync** to refresh the library.
 
@@ -31,7 +33,7 @@ All six tabs share the query, filters and selected repositories. The panel icon 
 | Heatmap | Select a cluster and time since the last push. Repositories awaiting clustering appear under Unclustered. |
 | Overlap | Adjust the minimum similarity and choose **Compare** to see a pair in Search. |
 
-Use **Find similar** directly on a search result. It looks within current matches, so broaden the query if you only have one result.
+Use **Open graph** on an indexed result to center it, or click the body of a result in Graph. Repository titles still open GitHub. Use **Find similar** directly on a search result. It looks within current matches, so broaden the query if you only have one result.
 
 ## Advanced search
 
@@ -49,9 +51,17 @@ Keyword mode skips query embedding. Background repository indexing continues so 
 
 - StarLens reads public stars without a GitHub login, password, OAuth grant or API token. It has no analytics or application server. Queries stay in worker and UI memory.
 - GitHub Pages serves the app, Transformers.js and ONNX WebAssembly. GitHub receives public username and avatar requests. Hugging Face and its delivery providers serve a pinned model revision. These services receive normal network metadata such as IP addresses. Avatar requests may reflect which results are visible.
-- The selected username is stored under `mystarsdb.user` in localStorage. The IndexedDB database `mystarsdb` contains public library snapshots and vectors. Other projects on the same origin share the browser storage boundary. Avoid sensitive search text on shared devices.
-- Open the username menu and choose **Clear local libraries** to remove the selected username and all libraries and vectors in `mystarsdb`. This leaves GitHub unchanged and does not clear cached runtime or model files. Close other tabs first. Earlier versions used `mystars` and a generic `user` key. The new version starts fresh and leaves those entries untouched to avoid deleting another project's data. Remove old entries individually in browser developer tools if you recognize them.
+- The selected username is stored under `starlensdb.user` in localStorage. The IndexedDB database `starlensdb` contains public library snapshots and vectors. Other projects on the same origin share the browser storage boundary. Avoid sensitive search text on shared devices.
+- Open the username menu and choose **Clear local libraries** to remove the selected username and all libraries and vectors in `starlensdb`. This leaves GitHub unchanged and does not clear cached runtime or model files. Close other tabs first. The rename from `mystarsdb` starts a fresh cache and replaces the remembered username key `mystarsdb.user`. Enter your username once to rebuild the library. Old entries remain untouched. To reclaim space, delete only the old database and key you recognize in browser developer tools.
 - Anonymous [GitHub API limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) apply per IP. Shared networks can exhaust the quota. Large libraries need time, bandwidth and device storage on the first visit.
+
+### Download your local database
+
+1. Load a library, then open the username menu next to **Sync**.
+2. Choose **Download local database** to save **starlensdb.json**. The browser creates the file locally. You can open it in a JSON viewer or read it with a script.
+3. Check the file before sharing it. It contains **all cached usernames** and both complete tables, including vectors for previously unstarred projects. Filters and selections do not restrict the export.
+
+The file captures one consistent read of the database. During indexing it contains only vectors already saved. Download again later for any missing vectors. It excludes localStorage, query history, model files and in-memory visualizations. StarLens has no JSON import feature. **Clear local libraries** leaves downloaded files alone.
 
 ## Run locally
 
@@ -127,14 +137,20 @@ The worker joins the four searchable fields with spaces. For example, a reposito
 
 [The encoder](engine/model.js) loads Transformers.js 4.3.2 and the quantized [Xenova/all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2) model on demand. ONNX Runtime Web runs inference on the CPU using one WebAssembly thread. MiniLM tokenizes the text, produces token embeddings, averages them and normalizes the result to unit length. Each repository gets one 384-dimensional Float32 vector.
 
-| Location | Contents | Lifetime |
-| --- | --- | --- |
-| localStorage | Selected username | Across visits |
-| IndexedDB → `mystarsdb` → `libraries` | Snapshot and fetch time keyed by username | Across visits |
-| IndexedDB → `mystarsdb` → `minilm` | Input text, vector and encoder format keyed by repository ID | Across visits, shared by libraries on this origin |
-| Worker memory | Keyword index, active vectors and last query vector | Until reload, Sync or account switch |
+### Inside starlensdb
 
-Each vector uses 384 × 4 = 1,536 bytes. For 945 repositories that's roughly 1.38 MiB before metadata, model files and database overhead. Browser caches may retain downloaded model files separately. To inspect the vectors in Chrome or Edge, open **Developer Tools → Application → IndexedDB → mystarsdb → minilm**. Another browser profile, device or origin builds its own index. Clearing site data removes the local library.
+[The worker](engine/worker.js) uses Dexie to manage IndexedDB schema version 1. Each browser profile and origin has its own database. The deployed site and a localhost preview therefore build separate caches. A visitor can download their own browser's copy. GitHub Pages serves no database file.
+
+| Object store | Primary key | Contents of one record |
+| --- | --- | --- |
+| `libraries` | `user` (lowercase GitHub login) | `time` is the last successful fetch in Unix milliseconds. `data` is the array of public repos, newest star first. A successful sync replaces this record. |
+| `minilm` | `id` (numeric GitHub repository ID) | `text` is the encoder input. `vector` is a normalized Float32Array. `format` records the encoder name, task, quantization, pooling, normalization and revision as a JSON string. |
+
+Each entry in `libraries.data` has `id`, `name` (owner/repo), `avatar`, `description`, `topics`, `language`, `stars`, `pushed` (Unix milliseconds or zero), `archived` and `fork`. There are no secondary indexes. To look up a repo's vector, match its ID to `minilm.id`. Two users who star the same repo share one vector in that browser. The worker reuses it only when the input text and encoder format match.
+
+Each 384-component vector takes 1,536 bytes, or about 1.46 MiB for 1,000 repos before metadata and storage overhead. [The exporter](engine/snapshot.js) writes a top-level `database` name plus `libraries` and `minilm` arrays. It converts typed vectors to lists of decimal numbers, so JSON files can be considerably larger.
+
+To inspect individual records in Chrome or Edge, open **Developer Tools → Application → IndexedDB → starlensdb** and select a store. MiniSearch, query vectors, cluster assignments, graph edges and map coordinates live in memory. Model downloads can be cached separately by the browser.
 
 ### From a query to ranked results
 
@@ -199,7 +215,7 @@ flowchart LR
   D & E & H -->|Select IDs| B
 ```
 
-The worker loads engine/explore.js on demand. It projects the indexed library into two dimensions with UMAP and clusters the original vectors with spherical k-means (up to 16 groups). Cluster labels skip programming languages and common framework names from exploration.genericTerms. Heatmap rows use the same cluster IDs as Galaxy and Clusters. Filters hide points without moving the others. Positions and groups can change as indexing progresses. Map proximity is approximate.
+The worker loads engine/explore.js on demand. It projects the indexed library into two dimensions with UMAP and clusters the original vectors with spherical k-means (up to 16 initial groups). Groups larger than `exploration.maxClusterSize` (30 by default) split again until every group fits. Identical vectors split in stable repository ID order. Cluster labels skip programming languages and common framework names from exploration.genericTerms. Heatmap rows use the same cluster IDs as Galaxy and Clusters. Filters hide points without moving the others. Positions and groups can change as indexing progresses. Map proximity is approximate.
 
 The graph uses cosine similarity on the original vectors to find up to eight neighbors. Extra links connect neighbors scoring at least 0.55. Overlap checks each unordered pair of indexed matches once per scan, counts scores at or above the cutoff (default 0.72) and shows the top 40. Halving the number of matches roughly quarters the pair comparisons. Similar descriptions suggest alternatives but cannot establish duplicate functionality.
 
@@ -212,7 +228,9 @@ Edit [engine/config.js](engine/config.js) and rebuild to change the defaults. Bo
 | Setting | Default and effect |
 | --- | --- |
 | `github.pageSize` | 100 repositories per request. There is no default account |
-| `storage.database`, `storage.refreshHours` | `mystarsdb` and 24 hours. Renaming the database starts a separate cache |
+| `storage.database`, `storage.refreshHours` | `starlensdb` and 24 hours. Renaming the database starts a separate cache |
+| `exploration.initialGroups`, `exploration.maxClusterSize` | Up to 16 starting groups and at most 30 repos per final cluster |
+| `project` | Website, source repository and license links |
 | `model.revision`, `model.name` | Pinned Hugging Face revision and MiniLM encoder. Update both together. Edit `model.name` and leave `legacyModel` intact for old cache entries |
 | `ranking.fields`, `ranking.boost`, `ranking.prefix` | Searchable fields, keyword weights and prefix behavior |
 | `ranking.minSimilarity` | Raise 0.25 to admit fewer semantic-only matches |

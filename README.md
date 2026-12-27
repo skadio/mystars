@@ -144,7 +144,9 @@ flowchart TD
   C --> D[Mutual nearest neighbors]
   D --> E[Leiden communities]
   E --> F[Check peer support and cohesion]
-  F -->|Weak match| G[Unassigned]
+  F -->|Unassigned| N[Rebuild graph and rerun Leiden on remaining repos]
+  N -->|Accepted| H
+  N -->|Weak match| G[Unassigned]
   F -->|Accepted| H[Cluster centroid]
   H --> I[Sort members by cosine similarity]
   H --> J[Rank candidate phrases]
@@ -186,7 +188,21 @@ Galaxy, Clusters and Heatmap share these communities. UMAP projects the original
 The **centroid** is the sum of member vectors normalized to unit length. StarLens uses it in two ways.
 
 - **Membership check.** Each repo needs two mutual links inside its community or one link scoring at least 0.60. It also needs cosine similarity of at least 0.42 to the centroid of the *other* members. Leaving the repo out prevents it from boosting its own score. The worker removes weak matches and repeats until membership stabilizes.
-- **Display order.** For the remaining members, StarLens computes similarity to the *full* centroid. The highest-scoring repo is the representative. **Cohesion** is the average of these scores. A cluster needs at least three members and cohesion of 0.58 or higher.
+- **Display order.** For the remaining members, StarLens computes similarity to the *full* centroid. The highest-scoring repo is the representative. **Cohesion** is the average of these scores. A first-pass cluster needs at least three members and cohesion of 0.58 or higher.
+
+#### Finding smaller groups in a second pass
+
+StarLens keeps the first pass intact and builds a fresh neighbor graph using only repos left over. A repo can now find a close partner that previously fell outside its top 12. Leiden runs once more with these settings.
+
+| Parameter | First pass | Second pass |
+| --- | ---: | ---: |
+| Minimum members | 3 | 2 |
+| Minimum cosine for a graph edge | 0.40 | 0.45 |
+| Minimum cosine when a member has only one link | 0.60 | 0.55 |
+
+A pair needs a mutual link with similarity of at least 0.55. Both passes use the same peer and cohesion checks and the same 30-member cap. The second pass appends new groups and gives the original groups priority when two labels match. It reuses the existing repository embeddings. Only new label phrases may need encoding.
+
+Set `exploration.secondaryClustering.enabled` to `false` in [engine/config.js](engine/config.js) and rebuild to use only the first pass. With the same input vectors, changing second-pass settings leaves the original memberships and centroids intact.
 
 **Unassigned** collects indexed repos without a qualifying community. They remain searchable and have no shared centroid. **Unclustered** in Heatmap means a repo is still awaiting a cluster assignment.
 
@@ -299,7 +315,8 @@ Edit [engine/config.js](engine/config.js) and rebuild to change the defaults. Bo
 | `github.pageSize` | 100 repositories per request. There is no default account |
 | `storage.database`, `storage.refreshHours` | `starlensdb` and 24 hours. Renaming the database starts a separate cache |
 | `exploration.communityNeighbors`, `exploration.communityEdge` | Up to 12 mutual neighbors with similarity of at least 0.40 |
-| `exploration.resolution`, `exploration.minClusterSize`, `exploration.maxClusterSize` | Leiden starts at 1.15 and retains groups of 3 to 30 members |
+| `exploration.resolution`, `exploration.minClusterSize`, `exploration.maxClusterSize` | Leiden starts at 1.15 and retains first-pass groups of 3 to 30 members |
+| `exploration.secondaryClustering` | Enabled by default for unassigned repos. Overrides `minClusterSize`, `communityEdge` and `strongLink` |
 | `project` | Website, source repository and license links |
 | `model.revision`, `model.name` | Pinned Hugging Face revision and MiniLM encoder. Update both together. Edit `model.name` and leave `legacyModel` intact for old cache entries |
 | `ranking.fields`, `ranking.boost`, `ranking.prefix` | Searchable fields, keyword weights and prefix behavior |

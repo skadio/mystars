@@ -49,7 +49,8 @@ export function topics(docs, points, groups) {
     members.get(id).push(i);
   });
   const labels = new Map();
-  for (const [id, ids] of members) {
+  // Primary groups get first choice of shared labels, even if a pair has lower repo IDs.
+  for (const [id, ids] of [...members].sort(([a], [b]) => a - b)) {
     const center = centroid(ids.map((i) => points[i]));
     const counts = new Map();
     for (const i of ids)

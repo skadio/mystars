@@ -151,12 +151,10 @@ test("embedding text omits owner and language while keywords keep them", () => {
   assert.equal(index([r]).search("Python").length, 1);
 });
 test("semantic labels rerank supported phrases and reuse their vectors", async () => {
-  const rows = docs
-    .slice(3)
-    .map((d) => ({
-      ...d,
-      topics: ["rendering", "mesh", ...(d.id === 3 ? ["noise"] : [])],
-    }));
+  const rows = docs.slice(3).map((d) => ({
+    ...d,
+    topics: ["rendering", "mesh", ...(d.id === 3 ? ["noise"] : [])],
+  }));
   const data = atlas(rows, vectors, false),
     cache = new Map();
   await semanticLabels(
@@ -206,4 +204,29 @@ test("closest member leads even when the input order changes", () => {
     }).map((d) => d.id),
     [1, 0, 2],
   );
+});
+
+test("second pass appends strong pairs without touching first-pass IDs", () => {
+  const pair = [
+    [0, 1, 0],
+    [0, 0.56, Math.sqrt(1 - 0.56 ** 2)],
+  ];
+  const points = [...pair, [1, 0, 0], [1, 0, 0], [1, 0, 0], [-1, 0, 0]];
+  assert.deepEqual(cluster(points, { enabled: false }), [-1, -1, 0, 0, 0, -1]);
+  assert.deepEqual(cluster(points), [1, 1, 0, 0, 0, -1]);
+  assert.deepEqual(cluster(pair), [0, 0]);
+  assert.deepEqual(
+    cluster([
+      [1, 0],
+      [0.54, Math.sqrt(1 - 0.54 ** 2)],
+    ]),
+    [-1, -1],
+  );
+});
+test("primary groups retain shared labels when a pair appears earlier", () => {
+  const rows = docs.slice(0, 5).map((d) => ({ ...d, topics: ["solver"] }));
+  const points = new Map(rows.map((d) => [d.id, d.id < 2 ? [0, 1] : [1, 0]]));
+  const { map } = atlas(rows, points, false);
+  assert.equal(map[2].topic, "solver");
+  assert.notEqual(map[0].topic, map[2].topic);
 });

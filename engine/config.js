@@ -79,6 +79,12 @@ export const exploration = {
   resolution: 1.15,
   maxResolution: 10,
   minClusterSize: 3,
+  secondaryClustering: {
+    enabled: true,
+    minClusterSize: 2,
+    communityEdge: 0.45,
+    strongLink: 0.55,
+  },
   minLinks: 2,
   strongLink: 0.6,
   minPeerSimilarity: 0.42,

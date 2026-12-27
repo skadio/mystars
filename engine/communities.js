@@ -1,5 +1,5 @@
 import { Graph, leiden } from "leiden-ts";
-import { exploration as cfg } from "./config.js";
+import { exploration } from "./config.js";
 
 export function cosine(a, b) {
   let dot = 0;
@@ -15,7 +15,7 @@ export function centroid(points) {
 }
 
 // Keep reciprocal neighbors so a generic hub cannot attract every project.
-function graphEdges(points) {
+function graphEdges(points, cfg) {
   const near = points.map(() => []);
   function add(i, j, s) {
     const list = near[i];
@@ -49,7 +49,7 @@ function graphEdges(points) {
 }
 
 // Excluding the candidate from the centroid avoids inflating a weak fit.
-function core(ids, points, neighbors) {
+function core(ids, points, neighbors, cfg) {
   while (ids.length >= cfg.minClusterSize) {
     const center = centroid(ids.map((i) => points[i]));
     const scores = ids.map((i) => cosine(points[i], center));
@@ -75,9 +75,9 @@ function core(ids, points, neighbors) {
   return [];
 }
 
-export function cluster(points) {
+function partition(points, cfg) {
   const groups = points.map(() => -1);
-  const edges = graphEdges(points);
+  const edges = graphEdges(points, cfg);
   const neighbors = points.map(() => []);
   for (const [a, b] of edges) {
     neighbors[a].push(b);
@@ -109,7 +109,7 @@ export function cluster(points) {
         if (gamma <= cfg.maxResolution) split(part, gamma);
         continue;
       }
-      const members = core(part, points, neighbors);
+      const members = core(part, points, neighbors, cfg);
       if (!members.length) continue;
       for (const i of members) groups[i] = next;
       next++;
@@ -119,5 +119,25 @@ export function cluster(points) {
     points.map((_, i) => i),
     cfg.resolution,
   );
+  return { groups, count: next };
+}
+
+export function cluster(points, secondary = exploration.secondaryClustering) {
+  const { groups, count } = partition(points, exploration);
+  if (!secondary.enabled) return groups;
+
+  // Rebuild the neighbor graph only among first-pass outliers.
+  const remaining = [];
+  groups.forEach((id, i) => {
+    if (id < 0) remaining.push(i);
+  });
+  if (remaining.length < secondary.minClusterSize) return groups;
+  const extra = partition(
+    remaining.map((i) => points[i]),
+    { ...exploration, ...secondary },
+  );
+  extra.groups.forEach((id, i) => {
+    if (id >= 0) groups[remaining[i]] = count + id;
+  });
   return groups;
 }

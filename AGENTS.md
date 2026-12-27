@@ -1,0 +1,22 @@
+# Working on MyStars
+
+These conventions apply to the entire repository.
+
+## Boundaries
+
+- Keep rendering and input state in main.jsx and styling in style.css. Send plain messages to the worker. Keep network, storage, model inference, filtering and scoring out of React.
+- engine/worker.js owns the library lifecycle, Dexie tables and progress messages. Terminate the old worker on account changes. Discard stale query responses.
+- Keep engine/search.js deterministic for fixed inputs and time. Test date boundaries with an explicit UTC date. Apply health and language filters before ranking.
+- Keep GitHub access anonymous and public only. Never add credentials to the client. Preserve cached data on failed sync.
+- If the model or embedding format changes, version the vector cache so incompatible vectors cannot mix. Preserve keyword fallback.
+- Support static hosting under a subpath. Avoid root-relative asset paths, remote search services and server-only routes.
+
+## Change checklist
+
+1. Use Node 24 and the pnpm version in package.json. Install with `pnpm install --frozen-lockfile`. Commit pnpm-lock.yaml with dependency changes.
+2. Add focused Node tests alongside the engine. Mock paginated requests and use small fixed vectors. Unit tests must run without network access or model downloads.
+3. Format changed source files with `pnpm exec prettier --write <files>`. Run `pnpm test` and `pnpm build`.
+4. For UI or worker changes, run `pnpm exec vite preview --base=/mystars/`. Check username switching, filters, a query during indexing and cached reload. Verify narrow screens for layout changes.
+5. Update README.md for user-visible changes. Keep generated dist/, node_modules/, local settings and secrets out of commits.
+
+Pull requests build without deploying. Keep Pages write and OIDC permissions scoped to the main-branch deploy job. Pin external actions to full commit SHAs with a release comment.

@@ -1,0 +1,26 @@
+{
+  "name": "mystars",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build --base=./",
+    "dev": "vite",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "dexie": "^4.4.7",
+    "lucide-react": "^1.96.0",
+    "minisearch": "^7.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^7.3.8"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  },
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=24"
+  }
+}

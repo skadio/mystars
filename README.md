@@ -28,7 +28,7 @@ All six tabs share the query, filters and selected repositories. The panel icon 
 | View | What to try |
 | --- | --- |
 | Galaxy | Zoom, pan or use **Select area** to draw a rectangle. Click a point in pan mode to open its graph. |
-| Clusters | Pick a group automatically named from distinctive repository metadata. |
+| Clusters | [See how groups get their names](#how-embeddings-and-clustering-work) and browse their most representative repositories first. |
 | Graph | Click a neighbor to recenter the graph or select the neighborhood to inspect it in Search. |
 | Heatmap | Select a cluster and time since the last push. Repositories awaiting clustering appear under Unclustered. |
 | Overlap | Adjust the minimum similarity and choose **Compare** to see a pair in Search. |
@@ -133,11 +133,78 @@ flowchart TD
 | Last push, archived, fork | Activity and status filters |
 | Star count, avatar URL | Popularity sorting and display |
 
-For embeddings the worker joins the description, topic tags with hyphens turned into spaces, and short repository name. It skips standalone language and generic framework tags. For example, `Extract text from scanned documents. ocr. pdf. reader`. Owner and primary language remain searchable by keyword. Sparse descriptions and missing topics limit what the model can infer. The app never downloads repository READMEs, source files or issues.
+### How embeddings and clustering work
 
-### Local embeddings and storage
+StarLens makes two separate decisions. **Which repositories belong together?** It looks for groups of repositories that are close neighbors in meaning. **What should each group be called?** It ranks phrases that members share. A label summarizes the group and may only describe some of its members.
 
-[The encoder](engine/model.js) loads Transformers.js 4.3.2 and the quantized [Xenova/all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2) model on demand. ONNX Runtime Web runs inference on the CPU using one WebAssembly thread. MiniLM tokenizes the text, produces token embeddings, averages them and normalizes the result to unit length. Each repository gets one 384-dimensional Float32 vector.
+```mermaid
+flowchart TD
+  A[Description, topics and short name] --> B[MiniLM in a browser worker]
+  B --> C[Normalized 384-dimensional vectors]
+  C --> D[Mutual nearest neighbors]
+  D --> E[Leiden communities]
+  E --> F[Check peer support and cohesion]
+  F -->|Weak match| G[Unassigned]
+  F -->|Accepted| H[Cluster centroid]
+  H --> I[Sort members by cosine similarity]
+  H --> J[Rank candidate phrases]
+  K[Member topics and descriptions] --> J
+  J --> L[Cluster label]
+  C --> M[UMAP for Galaxy coordinates]
+```
+
+#### From metadata to a vector
+
+[The text builder](engine/search.js) starts with the trimmed description, adds topic tags with hyphens converted to spaces, then appends the short repository name. It skips tags that match the primary language or a configured generic term. For example, consider this repository.
+
+| Field | Example |
+| --- | --- |
+| Name | `example/reader` |
+| Description | `Extract text from scanned documents` |
+| Topics | `python`, `optical-character-recognition`, `pdf` |
+| Language | `Python` |
+| Text sent to MiniLM | `Extract text from scanned documents. optical character recognition. pdf. reader` |
+
+The owner and language remain searchable by keyword. StarLens never downloads READMEs, source files or issues. A vague description and missing tags give the model little evidence about a project's purpose.
+
+[The encoder](engine/model.js) runs the quantized [Xenova/all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2) model through Transformers.js 4.3.2 and ONNX Runtime Web on one WebAssembly thread. It tokenizes the text, averages token embeddings and normalizes the result to unit length. Each repo gets one 384-dimensional Float32 vector. Semantic queries and candidate labels use the same encoder.
+
+The worker caches repository vectors in [IndexedDB](#inside-starlensdb) and reuses them when the input text and encoder format match. Cluster assignments and phrase vectors stay in memory. Changing clustering thresholds alone requires no new repository embeddings.
+
+#### Finding communities with Leiden
+
+[The clustering code](engine/communities.js) compares every pair of indexed repositories. Because vectors have unit length, their dot product equals cosine similarity. A value near 1 means the vectors point in nearly the same direction. A score of 0.70 is a similarity measure, not a 70% probability of belonging to a group.
+
+1. Keep up to 12 nearest neighbors per repository with cosine similarity of at least 0.40. Keep a link only when both repositories select each other. This limits the pull of broadly related projects.
+2. Weight each link by squared similarity. For example, a similarity of 0.80 gives a weight of 0.64.
+3. Run Leiden with seed 42 and resolution 1.15 to find densely connected communities. The graph determines the number of groups. For groups above 30 members, rerun Leiden on the group's own links. If a split stalls, double the resolution up to the configured limit. Groups that still exceed the cap remain unassigned.
+
+Galaxy, Clusters and Heatmap share these communities. UMAP projects the original vectors into two dimensions for Galaxy. Two dots can appear close on screen and belong to different groups.
+
+#### Checking outliers and sorting members
+
+The **centroid** is the sum of member vectors normalized to unit length. StarLens uses it in two ways.
+
+- **Membership check.** Each repo needs two mutual links inside its community or one link scoring at least 0.60. It also needs cosine similarity of at least 0.42 to the centroid of the *other* members. Leaving the repo out prevents it from boosting its own score. The worker removes weak matches and repeats until membership stabilizes.
+- **Display order.** For the remaining members, StarLens computes similarity to the *full* centroid. The highest-scoring repo is the representative. **Cohesion** is the average of these scores. A cluster needs at least three members and cohesion of 0.58 or higher.
+
+**Unassigned** collects indexed repos without a qualifying community. They remain searchable and have no shared centroid. **Unclustered** in Heatmap means a repo is still awaiting a cluster assignment.
+
+Selecting a cluster adds **Centroid similarity** to the sort menu and selects it by default. Filters narrow the list while preserving the full group's scores. Choose another sort at any time. **Back** restores the previous order. Groups can change as indexing progresses or the library changes.
+
+#### Choosing a label
+
+[The labeler](engine/topics.js) extracts phrases of up to three words from descriptions and topics, skipping common words, programming languages and generic frameworks. Each phrase counts once per repository. It must appear in at least two members and cover at least 20% of the group. In a 15-repo cluster, a phrase needs at least three supporters.
+
+The worker shortlists up to eight phrases by weighted coverage and rarity. Once indexing finishes, it embeds those phrases locally and scores each one.
+
+| Component | Weight | Meaning |
+| --- | ---: | --- |
+| Semantic relevance | 50% | Cosine similarity between phrase and centroid, floored at zero |
+| Coverage | 30% | Fraction of members containing the phrase |
+| Rarity | 20% | How distinctive the phrase is across the indexed library, calculated as `log((N + 1) / (df + 1)) / log(N + 1)`, where `N` counts repos and `df` counts repos containing the phrase |
+
+StarLens skips phrases that contain or are contained in a higher-ranked choice. The first two surviving phrases form the title, such as **time series · forecasting**. The displayed coverage refers to the first phrase. If phrase embeddings are unavailable, coverage and rarity still work. If no phrase qualifies, the title is **Near owner/repo** using the representative repository.
 
 ### Inside starlensdb
 
@@ -217,14 +284,7 @@ flowchart LR
   D & E & H -->|Select IDs| B
 ```
 
-Galaxy, Clusters and Heatmap use the same groups. Filters hide members without changing the full cluster centroid. Galaxy computes a separate UMAP projection for display only. Groups can change as indexing progresses.
-
-1. **Find communities.** For each normalized MiniLM vector, keep the 12 nearest neighbors with cosine similarity of at least 0.40. Only mutual links survive. Leiden uses squared similarity as edge weight and a fixed seed. Groups over 30 are partitioned again.
-2. **Check membership.** A repo needs two links within the group or one strong link (0.60 or higher). Its cosine with the average of the other members must reach 0.42. Repeat after removing weak matches. Groups need at least three members and mean centroid similarity of 0.58. Rejected repos remain searchable under **Unassigned**, which has no shared centroid or size limit.
-3. **Name the group.** Extract phrases from topics and descriptions, excluding languages and common frameworks. A phrase needs support from at least two members and 20% of the group. Shortlist eight by coverage and rarity across the library. Once indexing finishes, embed these phrases locally and rank them by 50% nonnegative cosine to the centroid, 30% coverage and 20% rarity. Phrase vectors stay in worker memory. Without the model, use coverage and rarity alone. Without a supported phrase, show the closest repository.
-4. **Browse members.** Selecting a cluster defaults to **Centroid similarity**, the cosine to the normalized sum of all member vectors. Larger values indicate more representative projects. Other sort options remain available. Back restores the previous order.
-
-Tune thresholds and weights in `engine/config.js` under `exploration`. The new embedding text triggers local reindexing for changed inputs.
+See [How embeddings and clustering work](#how-embeddings-and-clustering-work) for the shared groups, labels and centroid scores.
 
 The graph uses cosine similarity on the original vectors to find up to eight neighbors. Extra links connect neighbors scoring at least 0.55. Overlap checks each unordered pair of indexed matches once per scan, counts scores at or above the cutoff (default 0.72) and shows the top 40. Halving the number of matches roughly quarters the pair comparisons. Similar descriptions suggest alternatives but cannot establish duplicate functionality.
 
@@ -238,7 +298,8 @@ Edit [engine/config.js](engine/config.js) and rebuild to change the defaults. Bo
 | --- | --- |
 | `github.pageSize` | 100 repositories per request. There is no default account |
 | `storage.database`, `storage.refreshHours` | `starlensdb` and 24 hours. Renaming the database starts a separate cache |
-| `exploration.initialGroups`, `exploration.maxClusterSize` | Up to 16 starting groups and at most 30 repos per final cluster |
+| `exploration.communityNeighbors`, `exploration.communityEdge` | Up to 12 mutual neighbors with similarity of at least 0.40 |
+| `exploration.resolution`, `exploration.minClusterSize`, `exploration.maxClusterSize` | Leiden starts at 1.15 and retains groups of 3 to 30 members |
 | `project` | Website, source repository and license links |
 | `model.revision`, `model.name` | Pinned Hugging Face revision and MiniLM encoder. Update both together. Edit `model.name` and leave `legacyModel` intact for old cache entries |
 | `ranking.fields`, `ranking.boost`, `ranking.prefix` | Searchable fields, keyword weights and prefix behavior |

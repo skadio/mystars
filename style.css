@@ -140,9 +140,11 @@ main {
   gap: 12px 30px;
   padding: 18px 0;
 }
-main.open,
-main.wide {
-  grid-template-rows: max-content auto;
+@media (min-width: 841px) {
+  /* The spanning sidebar must never stretch the tab row. */
+  main.open {
+    grid-template-rows: max-content 1fr;
+  }
 }
 main.wide {
   grid-template-columns: minmax(0, 1fr);

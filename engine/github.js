@@ -1,0 +1,45 @@
+import { github, messages } from "./config.js";
+export function validUser(user) {
+  return (
+    typeof user === "string" &&
+    user.length <= github.maxUsername &&
+    new RegExp("^" + github.usernamePattern + "$").test(user)
+  );
+}
+export async function stars(user, progress, request = fetch) {
+  if (!validUser(user)) throw Error(messages.missing);
+  const repos = new Map();
+  for (let page = 1; ; page++) {
+    const res = await request(
+      `${github.api}/users/${user}/starred?per_page=${github.pageSize}&page=${page}&sort=${github.order}&direction=${github.direction}`,
+      { credentials: "omit", referrerPolicy: "no-referrer" },
+    );
+    if (!res.ok)
+      throw Error(
+        res.status === 404
+          ? messages.missing
+          : [403, 429].includes(res.status)
+            ? messages.limited
+            : messages.unavailable,
+      );
+    const rows = await res.json();
+    for (const r of rows) {
+      if (r.private) continue;
+      repos.set(r.id, {
+        id: r.id,
+        name: r.full_name,
+        avatar: r.owner.avatar_url,
+        description: r.description || "",
+        topics: r.topics || [],
+        language: r.language || github.unknownLanguage,
+        stars: r.stargazers_count,
+        pushed: Date.parse(r.pushed_at) || 0,
+        archived: r.archived,
+        disabled: r.disabled,
+        fork: r.fork,
+      });
+    }
+    progress(repos.size);
+    if (rows.length < github.pageSize) return [...repos.values()];
+  }
+}

@@ -58,15 +58,23 @@ export function Scope({ selection, depth, undo, clear, count }) {
     </div>
   );
 }
-function Groups({ groups, pick, compact = false }) {
+function Groups({ groups, pick, compact = false, active }) {
   return (
     <div className={compact ? "legend" : "groupCards"}>
       {groups.map((g) => (
         <button
           key={g.id}
+          aria-pressed={compact ? active === g.id : undefined}
           title={"Select " + g.name}
           style={{ "--tone": color(g.id) }}
-          onClick={() => pick(g.name, g.ids, g.id >= 0 ? g : null)}
+          onClick={() =>
+            pick(
+              g.name,
+              g.ids,
+              g.id >= 0 ? g : null,
+              compact ? g.id : undefined,
+            )
+          }
         >
           <i />
           <span>
@@ -93,7 +101,7 @@ function Groups({ groups, pick, compact = false }) {
 }
 
 const { width: W, height: H, maxZoom } = cfg.galaxy;
-function Galaxy({ points, groups, pick, graph, camera, setCamera }) {
+function Galaxy({ points, active, groups, pick, graph, camera, setCamera }) {
   const svg = useRef(),
     drag = useRef();
   const [brush, changeTool] = useState(false),
@@ -120,14 +128,16 @@ function Galaxy({ points, groups, pick, graph, camera, setCamera }) {
       ),
     });
   }
-  const dots = points.map((p) => ({
+  const visible =
+    active == null ? points : points.filter((p) => p.group === active);
+  const dots = visible.map((p) => ({
     ...p,
     ...galaxyPosition(p, camera),
   }));
-  function selectCluster(name, ids, cluster) {
+  function selectCluster(name, ids, cluster, groupId) {
     peek(null);
     changeTool(false);
-    pick(name, ids, cluster, fitCluster(points, ids));
+    pick(name, ids, cluster, fitCluster(points, ids), groupId);
   }
   function down(e) {
     if (e.button !== 0 || (!brush && e.target.closest("circle"))) return;
@@ -176,7 +186,7 @@ function Galaxy({ points, groups, pick, graph, camera, setCamera }) {
     <>
       <div className="chartBar">
         <small>
-          {points.length} mapped · {groups.filter((g) => g.id >= 0).length}{" "}
+          {visible.length} mapped · {groups.filter((g) => g.id >= 0).length}{" "}
           clusters
         </small>
         <div>
@@ -256,7 +266,7 @@ function Galaxy({ points, groups, pick, graph, camera, setCamera }) {
             ? hover.name + " · " + hover.topic
             : "Select a star to explore its neighbors. Pick a cluster below to zoom in and filter all tabs."}
       </small>
-      <Groups groups={groups} pick={selectCluster} compact />
+      <Groups groups={groups} pick={selectCluster} active={active} compact />
     </>
   );
 }
@@ -509,12 +519,18 @@ export function Explore({
   let content;
   if (visual.failed)
     content = <p>Could not calculate this view. Try a smaller library.</p>;
-  else if (!count) content = <p>No repositories in this view.</p>;
+  else if (!count && !(view === "Galaxy" && visual.points?.length))
+    content = <p>No repositories in this view.</p>;
   else if (view === "Heatmap" && visual.heat)
     content = <Heatmap heat={visual.heat} pick={pick} />;
   else if (view === "Galaxy" && visual.points?.length)
     content = (
-      <Galaxy {...visual} graph={focus} {...{ pick, camera, setCamera }} />
+      <Galaxy
+        active={f.selection?.legend?.groupId}
+        {...visual}
+        graph={focus}
+        {...{ pick, camera, setCamera }}
+      />
     );
   else if (view === "Clusters" && visual.groups?.length)
     content = (

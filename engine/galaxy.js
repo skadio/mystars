@@ -51,3 +51,16 @@ export function fitCluster(points, ids) {
     height: bottom - top,
   });
 }
+
+// A legend switch stays inside the selection that opened the current map.
+export function legendScope(selection, groupId) {
+  return {
+    groupId,
+    parentIds: selection?.legend ? selection.legend.parentIds : selection?.ids,
+  };
+}
+
+export function legendFilters(filters) {
+  const ids = filters.selection.legend.parentIds;
+  return { ...filters, selection: ids ? { ids } : null };
+}

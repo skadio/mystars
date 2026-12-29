@@ -1,4 +1,11 @@
-import { fitCluster, galaxyPosition, fitRegion, homeCamera } from "./galaxy.js";
+import {
+  legendScope,
+  legendFilters,
+  fitCluster,
+  galaxyPosition,
+  fitRegion,
+  homeCamera,
+} from "./galaxy.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -287,4 +294,25 @@ test("Galaxy fits only selected cluster members, including singletons", () => {
   }
   assert.equal(fitCluster(points, [3]).z, maxZoom);
   assert.deepEqual(fitCluster(points, []), homeCamera);
+});
+
+test("switching Galaxy groups keeps the full legend even for group zero and Unassigned", () => {
+  const legend = legendScope(null, 0);
+  const switched = legendScope({ ids: [0, 1], legend }, -1);
+  assert.deepEqual(switched, { groupId: -1, parentIds: undefined });
+  assert.equal(
+    legendFilters({ selection: { ids: [2], legend: switched } }).selection,
+    null,
+  );
+});
+test("switching Galaxy groups retains the parent region, query and sidebar filters", () => {
+  const region = { ids: [0, 1, 2, 3, 4] };
+  const first = { ids: [0, 1], legend: legendScope(region, 0) };
+  const next = { ids: [3, 4], legend: legendScope(first, 1) };
+  const filters = { ...defaults, selection: next, archived: "hide" };
+  const search = index(docs);
+  const ids = (f) => results(docs, search, f).map((r) => r.id);
+  assert.deepEqual(ids(filters), [3, 4]);
+  assert.deepEqual(ids(legendFilters(filters)), [0, 1, 3, 4]);
+  assert.deepEqual(ids(legendFilters({ ...filters, query: "solver" })), [0, 1]);
 });

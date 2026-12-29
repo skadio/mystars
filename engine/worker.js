@@ -1,3 +1,4 @@
+import { legendFilters } from "./galaxy.js";
 import { loadLibrary, needsIndex } from "./library.js";
 import { snapshot } from "./snapshot.js";
 import { storage, ui, messages } from "./config.js";
@@ -213,7 +214,12 @@ onmessage = async ({ data }) => {
     const items = results(rows, search, data, vectors, vector);
     let visual = {};
     try {
-      visual = await linked(items, data);
+      // Keep the legend scoped to the parent map while results follow the active group.
+      const legend = data.view === "Galaxy" && data.selection?.legend;
+      const mapItems = legend
+        ? results(rows, search, legendFilters(data), vectors, vector)
+        : items;
+      visual = await linked(mapItems, data);
     } catch {
       visual = { failed: true };
     }
@@ -221,12 +227,10 @@ onmessage = async ({ data }) => {
       send({
         view: data.view,
         visual,
-        items: items
-          .slice(0, data.limit)
-          .map((r) => ({
-            ...r,
-            centroid: data.selection?.cluster?.scores[r.id],
-          })),
+        items: items.slice(0, data.limit).map((r) => ({
+          ...r,
+          centroid: data.selection?.cluster?.scores[r.id],
+        })),
         count: items.length,
         indexedIds: items
           .slice(0, data.limit)

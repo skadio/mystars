@@ -15,7 +15,7 @@ import {
   X,
   CodeXml,
 } from "lucide-react";
-import { homeCamera } from "./engine/galaxy.js";
+import { homeCamera, legendScope } from "./engine/galaxy.js";
 import "./style.css";
 import { Explore, Scope } from "./Explore";
 
@@ -350,11 +350,13 @@ function App() {
     showSimilar(previous.similar);
     setCamera(previous.camera);
   }
-  function pick(name, ids, cluster = null, nextCamera = homeCamera) {
+  function pick(name, ids, cluster = null, nextCamera = homeCamera, groupId) {
     const { selection, sort, focus } = f;
-    remember([...history, { selection, sort, focus, tab, similar, camera }]);
+    const legend = groupId == null ? null : legendScope(selection, groupId);
+    if (!legend || !selection?.legend)
+      remember([...history, { selection, sort, focus, tab, similar, camera }]);
     set({
-      selection: { name, ids, cluster },
+      selection: { name, ids, cluster, legend },
       sort: cluster ? "centroid" : sort === "centroid" ? "auto" : sort,
       focus: null,
     });

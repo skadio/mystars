@@ -52,11 +52,13 @@ export function fitCluster(points, ids) {
   });
 }
 
-// Both cluster pickers switch within the parent selection. A repeat click clears the pick.
-export function legendScope(selection, groupId) {
-  if (selection?.legend?.groupId === groupId) return null;
+// Cluster and heatmap pickers switch within the parent selection. A repeat click clears the pick.
+export function legendScope(selection, groupId, band) {
+  const active = selection?.legend;
+  if (active?.groupId === groupId && active.band === band) return null;
   return {
     groupId,
+    band,
     parentIds: selection?.legend ? selection.legend.parentIds : selection?.ids,
   };
 }
@@ -64,7 +66,8 @@ export function legendScope(selection, groupId) {
 export function legendFilters(filters) {
   if (
     !filters.selection?.legend ||
-    !["Galaxy", "Clusters"].includes(filters.view)
+    !["Galaxy", "Clusters", "Heatmap"].includes(filters.view) ||
+    (filters.selection.legend.band != null && filters.view !== "Heatmap")
   )
     return filters;
   const ids = filters.selection.legend.parentIds;

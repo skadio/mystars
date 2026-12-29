@@ -270,7 +270,7 @@ function Galaxy({ points, active, groups, pick, graph, camera, setCamera }) {
   );
 }
 
-function Heatmap({ heat, pick }) {
+function Heatmap({ heat, pick, active }) {
   return (
     <>
       <div className="matrix">
@@ -284,42 +284,65 @@ function Heatmap({ heat, pick }) {
             </tr>
           </thead>
           <tbody>
-            {heat.lines.map((row) => (
-              <tr key={row.id}>
-                <th scope="row">
-                  <button
-                    title={"Select all matches in " + row.name}
-                    onClick={() =>
-                      pick(row.name, row.cells.flat(), row.cluster)
-                    }
-                  >
-                    <span>{row.name}</span> <small>{row.count}</small>
-                  </button>
-                </th>
-                {row.cells.map((ids, i) => {
-                  const label = row.name + " · " + cfg.bands[i][1];
-                  return (
-                    <td key={i}>
-                      <button
-                        title={label + " · " + ids.length}
-                        aria-label={label + " · " + ids.length}
-                        disabled={!ids.length}
-                        style={{
-                          background: ids.length
-                            ? "rgba(129,92,235," +
-                              (0.18 + 0.74 * Math.sqrt(ids.length / heat.max)) +
-                              ")"
-                            : undefined,
-                        }}
-                        onClick={() => pick(label, ids, row.cluster)}
-                      >
-                        {ids.length || "·"}
-                      </button>
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
+            {heat.lines.map((row) => {
+              const selected =
+                active?.groupId === row.id && active.band == null;
+              return (
+                <tr
+                  key={row.id}
+                  className={selected ? "selectedRow" : undefined}
+                >
+                  <th scope="row">
+                    <button
+                      aria-pressed={selected}
+                      title={
+                        (selected ? "Deselect " : "Select all matches in ") +
+                        row.name
+                      }
+                      onClick={() =>
+                        pick(
+                          row.name,
+                          row.cells.flat(),
+                          row.cluster,
+                          homeCamera,
+                          row.id,
+                        )
+                      }
+                    >
+                      <span>{row.name}</span> <small>{row.count}</small>
+                    </button>
+                  </th>
+                  {row.cells.map((ids, i) => {
+                    const label = row.name + " · " + cfg.bands[i][1];
+                    return (
+                      <td key={i}>
+                        <button
+                          title={label + " · " + ids.length}
+                          aria-label={label + " · " + ids.length}
+                          aria-pressed={
+                            active?.groupId === row.id && active.band === i
+                          }
+                          disabled={!ids.length}
+                          style={{
+                            background: ids.length
+                              ? "rgba(129,92,235," +
+                                (0.18 +
+                                  0.74 * Math.sqrt(ids.length / heat.max)) +
+                                ")"
+                              : undefined,
+                          }}
+                          onClick={() =>
+                            pick(label, ids, row.cluster, homeCamera, row.id, i)
+                          }
+                        >
+                          {ids.length || "·"}
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -518,10 +541,12 @@ export function Explore({
   let content;
   if (visual.failed)
     content = <p>Could not calculate this view. Try a smaller library.</p>;
-  else if (!count && !visual.groups?.length)
+  else if (!count && !visual.groups?.length && !visual.heat?.lines.length)
     content = <p>No repositories in this view.</p>;
   else if (view === "Heatmap" && visual.heat)
-    content = <Heatmap heat={visual.heat} pick={pick} />;
+    content = (
+      <Heatmap heat={visual.heat} pick={pick} active={f.selection?.legend} />
+    );
   else if (view === "Galaxy" && visual.points?.length)
     content = (
       <Galaxy

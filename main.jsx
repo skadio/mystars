@@ -352,9 +352,17 @@ function App() {
     }
     setCamera(stayHere && !previous.selection ? homeCamera : previous.camera);
   }
-  function pick(name, ids, cluster = null, nextCamera = homeCamera, groupId) {
+  function pick(
+    name,
+    ids,
+    cluster = null,
+    nextCamera = homeCamera,
+    groupId,
+    band,
+  ) {
     const { selection, sort, focus } = f;
-    const legend = groupId == null ? null : legendScope(selection, groupId);
+    const legend =
+      groupId == null ? null : legendScope(selection, groupId, band);
     if (groupId != null && !legend) return restore(history.length - 1, true);
     if (!legend || !selection?.legend)
       remember([...history, { selection, sort, focus, tab, similar, camera }]);
@@ -365,7 +373,7 @@ function App() {
     });
     setCamera(nextCamera);
     showSimilar(false);
-    if (["Overlap", "Similar", "Heatmap"].includes(view)) show("Search");
+    if (["Overlap", "Similar"].includes(view)) show("Search");
   }
   function related(id, graph = false) {
     update((prev) => ({ ...prev, focus: id }));

@@ -299,7 +299,11 @@ test("Galaxy fits only selected cluster members, including singletons", () => {
 test("switching Galaxy groups keeps the full legend even for group zero and Unassigned", () => {
   const legend = legendScope(null, 0);
   const switched = legendScope({ ids: [0, 1], legend }, -1);
-  assert.deepEqual(switched, { groupId: -1, parentIds: undefined });
+  assert.deepEqual(switched, {
+    groupId: -1,
+    band: undefined,
+    parentIds: undefined,
+  });
   assert.equal(
     legendFilters({ view: "Galaxy", selection: { ids: [2], legend: switched } })
       .selection,
@@ -323,13 +327,39 @@ test("switching Galaxy groups retains the parent region, query and sidebar filte
   assert.deepEqual(ids(legendFilters({ ...filters, query: "solver" })), [0, 1]);
 });
 
-test("both pickers toggle the current cluster without narrowing the options", () => {
+test("all pickers toggle the current cluster without narrowing the options", () => {
   for (const groupId of [0, 1, -1]) {
     const selection = { ids: [1], legend: legendScope(null, groupId) };
     assert.equal(legendScope(selection, groupId), null);
-    for (const view of ["Galaxy", "Clusters"])
+    for (const view of ["Galaxy", "Clusters", "Heatmap"])
       assert.equal(legendFilters({ view, selection }).selection, null);
-    for (const view of [null, "Heatmap", "Graph"])
+    for (const view of [null, "Graph"])
       assert.equal(legendFilters({ view, selection }).selection, selection);
   }
+});
+
+test("Heatmap distinguishes a row from its first cell and keeps the parent scope", () => {
+  const region = { ids: [1, 2, 3, 4] };
+  const row = { ids: [1, 2], legend: legendScope(region, 0) };
+  const cell = { ids: [1], legend: legendScope(row, 0, 0) };
+  assert.equal(legendScope(cell, 0, 0), null);
+  assert.deepEqual(legendScope(cell, 0), row.legend);
+  assert.deepEqual(legendScope(cell, 0, 1).parentIds, region.ids);
+  assert.deepEqual(legendScope(cell, -1, 0).parentIds, region.ids);
+  const filters = {
+    ...defaults,
+    view: "Heatmap",
+    selection: cell,
+    archived: "hide",
+  };
+  const search = index(docs);
+  assert.deepEqual(
+    results(docs, search, filters).map((r) => r.id),
+    [1],
+  );
+  assert.deepEqual(
+    results(docs, search, legendFilters(filters)).map((r) => r.id),
+    [1, 3, 4],
+  );
+  assert.equal(legendFilters({ ...filters, view: "Galaxy" }).selection, cell);
 });

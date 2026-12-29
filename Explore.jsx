@@ -271,6 +271,7 @@ function Galaxy({ points, active, groups, pick, graph, camera, setCamera }) {
 }
 
 function Heatmap({ heat, pick, active }) {
+  const column = active?.groupId == null ? active?.band : undefined;
   return (
     <>
       <div className="matrix">
@@ -278,9 +279,31 @@ function Heatmap({ heat, pick, active }) {
           <thead>
             <tr>
               <th>Cluster / last push</th>
-              {cfg.bands.map(([, s]) => (
-                <th key={s}>{s}</th>
-              ))}
+              {cfg.bands.map(([, range], i) => {
+                const ids = heat.columns[i];
+                const selected = column === i;
+                const label = "Last push · " + range;
+                return (
+                  <th key={range} scope="col">
+                    <button
+                      aria-pressed={selected}
+                      aria-label={label + " · " + ids.length}
+                      title={
+                        (selected ? "Deselect " : "Select ") +
+                        label +
+                        " · " +
+                        ids.length
+                      }
+                      disabled={!ids.length && !selected}
+                      onClick={() =>
+                        pick(label, ids, null, homeCamera, null, i)
+                      }
+                    >
+                      {range}
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -315,7 +338,10 @@ function Heatmap({ heat, pick, active }) {
                   {row.cells.map((ids, i) => {
                     const label = row.name + " · " + cfg.bands[i][1];
                     return (
-                      <td key={i}>
+                      <td
+                        key={i}
+                        className={column === i ? "selectedColumn" : undefined}
+                      >
                         <button
                           title={label + " · " + ids.length}
                           aria-label={label + " · " + ids.length}

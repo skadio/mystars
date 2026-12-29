@@ -361,9 +361,9 @@ function App() {
     band,
   ) {
     const { selection, sort, focus } = f;
-    const legend =
-      groupId == null ? null : legendScope(selection, groupId, band);
-    if (groupId != null && !legend) return restore(history.length - 1, true);
+    const isPicker = groupId != null || band != null;
+    const legend = isPicker ? legendScope(selection, groupId, band) : null;
+    if (isPicker && !legend) return restore(history.length - 1, true);
     if (!legend || !selection?.legend)
       remember([...history, { selection, sort, focus, tab, similar, camera }]);
     set({

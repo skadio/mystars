@@ -87,6 +87,7 @@ export async function semanticLabels({ map, labels }, encode, cache) {
 
 export function heatmap(rows, points, now = new Date()) {
   const months = cfg.bands.map(([n]) => (n ? cutoff(n, now) : 0));
+  const columns = months.map(() => []);
   const memberships = new Map(points.map((p) => [p.id, p]));
   const groups = new Map();
   for (const r of rows) {
@@ -100,7 +101,9 @@ export function heatmap(rows, points, now = new Date()) {
         cells: months.map(() => []),
       });
     const row = groups.get(id);
-    row.cells[months.findIndex((t) => r.pushed >= t)].push(r.id);
+    const band = months.findIndex((t) => r.pushed >= t);
+    row.cells[band].push(r.id);
+    columns[band].push(r.id);
     row.count++;
   }
   const lines = [...groups.values()].sort(
@@ -108,6 +111,7 @@ export function heatmap(rows, points, now = new Date()) {
   );
   return {
     lines,
+    columns,
     max: Math.max(
       1,
       ...lines.flatMap((row) => row.cells.map((cell) => cell.length)),

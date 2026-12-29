@@ -55,7 +55,7 @@ export function fitCluster(points, ids) {
 // Cluster and heatmap pickers switch within the parent selection. A repeat click clears the pick.
 export function legendScope(selection, groupId, band) {
   const active = selection?.legend;
-  if (active?.groupId === groupId && active.band === band) return null;
+  if (active && active.groupId === groupId && active.band === band) return null;
   return {
     groupId,
     band,

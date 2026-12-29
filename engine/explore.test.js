@@ -363,3 +363,61 @@ test("Heatmap distinguishes a row from its first cell and keeps the parent scope
   );
   assert.equal(legendFilters({ ...filters, view: "Galaxy" }).selection, cell);
 });
+
+test("Heatmap columns include every matching cluster, unassigned and pending repos", () => {
+  const rows = docs.map((d, i) => ({
+    ...d,
+    pushed:
+      i === 5
+        ? 0
+        : i === 4
+          ? Date.parse("2025-02-01")
+          : Date.parse("2025-03-25"),
+  }));
+  const points = [0, 1, -1].map((group, id) => ({
+    id,
+    group,
+    topic: String(group),
+  }));
+  const { columns, lines } = heatmap(rows, points, new Date("2025-04-01"));
+  assert.deepEqual(columns[0], [0, 1, 2, 3]);
+  assert.deepEqual(columns[1], [4]);
+  assert.deepEqual(columns[2], []);
+  assert.deepEqual(columns.at(-1), [5]);
+  columns.forEach((ids, i) =>
+    assert.deepEqual(
+      [...ids].sort(),
+      lines.flatMap((row) => row.cells[i]).sort(),
+    ),
+  );
+});
+test("Heatmap switches between columns, rows and cells within the original filters", () => {
+  const region = { ids: [0, 1, 2, 3] };
+  const column = { ids: [0, 2], legend: legendScope(region, null, 0) };
+  const filters = {
+    ...defaults,
+    view: "Heatmap",
+    selection: column,
+    archived: "hide",
+  };
+  const search = index(docs);
+  assert.deepEqual(
+    results(docs, search, filters).map((d) => d.id),
+    [0],
+  );
+  assert.deepEqual(
+    results(docs, search, legendFilters(filters)).map((d) => d.id),
+    [0, 1, 3],
+  );
+  assert.equal(legendScope(column, null, 0), null);
+  for (const [id, band] of [
+    [null, 1],
+    [0, 0],
+    [0, undefined],
+    [-1, 0],
+  ]) {
+    const next = { ids: [1], legend: legendScope(column, id, band) };
+    assert.deepEqual(next.legend.parentIds, region.ids);
+    assert.deepEqual(legendScope(next, null, 0), column.legend);
+  }
+});

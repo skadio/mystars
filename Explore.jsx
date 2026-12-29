@@ -1,7 +1,12 @@
 import React, { useRef, useState } from "react";
 import { Scan, Move, Plus, Minus, Maximize2, ArrowLeft, X } from "lucide-react";
 import { exploration as cfg, github } from "./engine/config";
-import { fitRegion, homeCamera } from "./engine/galaxy.js";
+import {
+  fitCluster,
+  galaxyPosition,
+  fitRegion,
+  homeCamera,
+} from "./engine/galaxy.js";
 import "./explore.css";
 
 const color = (i) => (i < 0 ? "#9698a6" : cfg.palette[i % cfg.palette.length]);
@@ -117,9 +122,13 @@ function Galaxy({ points, groups, pick, graph, camera, setCamera }) {
   }
   const dots = points.map((p) => ({
     ...p,
-    cx: (22 + p.x * (W - 44)) * z + x,
-    cy: (20 + p.y * (H - 40)) * z + y,
+    ...galaxyPosition(p, camera),
   }));
+  function selectCluster(name, ids, cluster) {
+    peek(null);
+    changeTool(false);
+    pick(name, ids, cluster, fitCluster(points, ids));
+  }
   function down(e) {
     if (e.button !== 0 || (!brush && e.target.closest("circle"))) return;
     svg.current.setPointerCapture(e.pointerId);
@@ -245,9 +254,9 @@ function Galaxy({ points, groups, pick, graph, camera, setCamera }) {
           ? "Drag a rectangle to zoom in and filter all tabs."
           : hover
             ? hover.name + " · " + hover.topic
-            : "Select a star to explore its neighbors. Pick a cluster below to filter all tabs."}
+            : "Select a star to explore its neighbors. Pick a cluster below to zoom in and filter all tabs."}
       </small>
-      <Groups groups={groups} pick={pick} compact />
+      <Groups groups={groups} pick={selectCluster} compact />
     </>
   );
 }

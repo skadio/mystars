@@ -1,4 +1,4 @@
-import { fitRegion, homeCamera } from "./galaxy.js";
+import { fitCluster, galaxyPosition, fitRegion, homeCamera } from "./galaxy.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -269,4 +269,22 @@ test("heatmap keeps unassigned last and row IDs span every activity band", () =>
     [0, -1],
   );
   assert.deepEqual(lines[0].cells.flat(), [1, 0]);
+});
+
+test("Galaxy fits only selected cluster members, including singletons", () => {
+  const points = [
+    { id: 1, x: 0.21, y: 0.35 },
+    { id: 2, x: 0.28, y: 0.42 },
+    { id: 3, x: 1, y: 1 },
+  ];
+  const camera = fitCluster(points, [1, 2]);
+  assert.ok(camera.z > 1);
+  const { width, height, padding, maxZoom } = exploration.galaxy;
+  for (const p of points.slice(0, 2)) {
+    const { cx, cy } = galaxyPosition(p, camera);
+    assert.ok(cx >= padding - 1e-8 && cx <= width - padding + 1e-8);
+    assert.ok(cy >= padding - 1e-8 && cy <= height - padding + 1e-8);
+  }
+  assert.equal(fitCluster(points, [3]).z, maxZoom);
+  assert.deepEqual(fitCluster(points, []), homeCamera);
 });

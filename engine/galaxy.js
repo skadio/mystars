@@ -20,3 +20,34 @@ export function fitRegion(camera, box) {
     y: offset(height, box.y + box.height / 2, camera.y),
   };
 }
+
+export function galaxyPosition(point, camera) {
+  return {
+    cx: (22 + point.x * (width - 44)) * camera.z + camera.x,
+    cy: (20 + point.y * (height - 40)) * camera.z + camera.y,
+  };
+}
+
+// Measure in the full map so a previous zoom cannot hide a distant member.
+export function fitCluster(points, ids) {
+  const members = new Set(ids);
+  let left = Infinity,
+    top = Infinity,
+    right = -Infinity,
+    bottom = -Infinity;
+  for (const point of points) {
+    if (!members.has(point.id)) continue;
+    const { cx, cy } = galaxyPosition(point, homeCamera);
+    left = Math.min(left, cx);
+    right = Math.max(right, cx);
+    top = Math.min(top, cy);
+    bottom = Math.max(bottom, cy);
+  }
+  if (left === Infinity) return homeCamera;
+  return fitRegion(homeCamera, {
+    x: left,
+    y: top,
+    width: right - left,
+    height: bottom - top,
+  });
+}

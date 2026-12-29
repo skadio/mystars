@@ -35,7 +35,7 @@ All six tabs share the query, filters and selected repositories. The panel icon 
 
 | View | What to try |
 | --- | --- |
-| Galaxy | Zoom, pan or use **Select area** to zoom to a rectangle and filter all tabs. Click a point in pan mode to open its graph. |
+| Galaxy | Zoom, pan or use **Select area** to zoom to a rectangle and filter all tabs. Click a cluster below the map to fit its members in Galaxy. **Back** restores the previous map. Click a point in pan mode to open its graph. |
 | Clusters | [See how groups get their names](#how-embeddings-and-clustering-work) and browse their most representative repositories first. |
 | Graph | Click a neighbor to recenter the graph or select the neighborhood to inspect it in Search. |
 | Heatmap | Select a row label for the entire cluster or a cell for one activity range. Unassigned appears last. Repositories awaiting clustering appear under Unclustered. |

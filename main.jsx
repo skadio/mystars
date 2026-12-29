@@ -360,7 +360,7 @@ function App() {
     });
     setCamera(nextCamera);
     showSimilar(false);
-    if (cluster || ["Clusters", "Overlap", "Similar", "Heatmap"].includes(view))
+    if (["Clusters", "Overlap", "Similar", "Heatmap"].includes(view))
       show("Search");
   }
   function related(id, graph = false) {

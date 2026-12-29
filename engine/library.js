@@ -1,6 +1,22 @@
 import { messages, storage } from "./config.js";
 import { validUser } from "./github.js";
 
+export function initialLibrary(search, saved = rememberedUser) {
+  const names = new URLSearchParams(search).getAll("username");
+  if (!names.length) return { user: saved(), shared: false };
+  const user =
+    names.length === 1 && validUser(names[0]) ? names[0].toLowerCase() : "";
+  return { user, shared: true };
+}
+
+export function shareLink(href, user) {
+  const url = new URL(href);
+  url.search = "";
+  url.hash = "";
+  url.searchParams.set("username", user);
+  return url.href;
+}
+
 export function rememberedUser() {
   try {
     const name = localStorage.getItem(storage.userKey);

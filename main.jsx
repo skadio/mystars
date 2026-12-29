@@ -1,4 +1,4 @@
-import { rememberUser, rememberedUser } from "./engine/library.js";
+import { rememberUser, initialLibrary, shareLink } from "./engine/library.js";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -309,7 +309,7 @@ function Username({ user = "" }) {
     </label>
   );
 }
-function Welcome({ submit }) {
+function Welcome({ submit, invalid }) {
   return (
     <main className="welcome">
       <div className="intro">
@@ -319,6 +319,7 @@ function Welcome({ submit }) {
         </strong>
         <h1>{labels.welcome}</h1>
         <p>{labels.intro}</p>
+        {invalid && <p role="alert">{labels.invalidLink}</p>}
         <form onSubmit={submit}>
           <Username />
           <button>{labels.start}</button>
@@ -377,7 +378,27 @@ function App() {
   const [advanced, expand] = useState(false);
   const [clearing, clear] = useState(false);
 
-  const [user, change] = useState(rememberedUser);
+  const [{ user, shared }, change] = useState(() =>
+    initialLibrary(window.location.search),
+  );
+  const [copyStatus, setCopyStatus] = useState("");
+  async function copyLink() {
+    const link = shareLink(window.location.href, user);
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopyStatus("copied");
+    } catch {
+      setCopyStatus("manual");
+    }
+  }
+  function switchUser(value) {
+    if (shared) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("username");
+      window.history.replaceState(window.history.state, "", url);
+    }
+    change({ user: value, shared: false });
+  }
   const [sync, reload] = useState(0);
   const [f, update] = useState(defaults);
   const [state, receive] = useState({});
@@ -453,7 +474,7 @@ function App() {
         clear(false);
         return;
       }
-      if (data.total != null && !rememberUser(user))
+      if (data.total != null && !shared && !rememberUser(user))
         data.warning ??= messages.memoryOnly;
       receive((prev) =>
         data.error && prev.items
@@ -477,7 +498,7 @@ function App() {
           },
     );
     return () => w.terminate();
-  }, [user, sync, clearing]);
+  }, [user, shared, sync, clearing]);
   useEffect(() => {
     if (!user || clearing || state.total == null) return;
     const timer = setTimeout(
@@ -492,7 +513,7 @@ function App() {
     dialog.current.close();
     expand(false);
     toggle(window.innerWidth > 840);
-    change("");
+    switchUser("");
     reload(0);
     resetContext();
     clear(true);
@@ -502,7 +523,7 @@ function App() {
     const value = e.target.username.value.toLowerCase();
     if (value !== user) {
       receive({});
-      change(value);
+      switchUser(value);
       reload(0);
       resetContext();
     }
@@ -515,7 +536,7 @@ function App() {
         {state.blocked || state.error ? labels.clearFailed : labels.clearing}
       </main>
     );
-  if (!user) return <Welcome submit={submit} />;
+  if (!user) return <Welcome submit={submit} invalid={shared} />;
   return (
     <div className="workspace">
       <header>
@@ -599,7 +620,7 @@ function App() {
           </div>
         </nav>
       </header>
-      <dialog ref={dialog}>
+      <dialog ref={dialog} onClose={() => setCopyStatus("")}>
         <form onSubmit={submit}>
           <h2>{labels.switchLibrary}</h2>
           <Username user={user} />
@@ -610,6 +631,20 @@ function App() {
             <button className="primary">{labels.load}</button>
           </div>
         </form>
+        <button className="link" onClick={copyLink}>
+          {labels.copyLink}
+        </button>
+        {copyStatus === "copied" && <span role="status"> {labels.copied}</span>}
+        {copyStatus === "manual" && (
+          <label className="username">
+            {labels.manualCopy}
+            <input
+              readOnly
+              onFocus={(e) => e.target.select()}
+              value={shareLink(window.location.href, user)}
+            />
+          </label>
+        )}
         <p className="privacy">{labels.privacy}</p>
         <button
           className="link"
@@ -625,8 +660,8 @@ function App() {
         >
           {state.downloading ? labels.downloading : labels.download}
         </button>
-        <small>{labels.downloadNote}</small>
         {state.downloadFailed && <p role="alert">{labels.downloadError}</p>}
+        <p className="privacy">{labels.sharedDevice}</p>
         {!clearing && (
           <button className="link" onClick={clearData}>
             {labels.clearData}

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  initialLibrary,
+  shareLink,
   loadLibrary,
   needsIndex,
   rememberedUser,
@@ -54,4 +56,42 @@ test("deferred indexing starts on semantic demand, never on an empty mobile sear
   );
   assert.equal(needsIndex({ ...f, query: "stars" }, true), true);
   assert.equal(needsIndex({ ...f, view: "Graph" }, true), true);
+});
+
+test("shared links override the default for this visit only", () => {
+  const saved = () => "visitor";
+  assert.deepEqual(initialLibrary("?username=Skadio", saved), {
+    user: "skadio",
+    shared: true,
+  });
+  assert.deepEqual(initialLibrary("?other=x", saved), {
+    user: "visitor",
+    shared: false,
+  });
+  assert.deepEqual(
+    initialLibrary("", () => ""),
+    { user: "", shared: false },
+  );
+});
+test("malformed links show welcome without opening the default", () => {
+  for (const value of [
+    "",
+    "bad%2Fname",
+    "a--b",
+    "a&username=b",
+    "a".repeat(40),
+  ])
+    assert.deepEqual(
+      initialLibrary("?username=" + value, () => "visitor"),
+      { user: "", shared: true },
+    );
+});
+test("share links retain the deployment path and omit all other state", () => {
+  assert.equal(
+    shareLink(
+      "https://example.org/starlens/?username=old&q=private#search",
+      "octo-cat",
+    ),
+    "https://example.org/starlens/?username=octo-cat",
+  );
 });

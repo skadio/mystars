@@ -15,6 +15,14 @@ A last push is a proxy for code activity. A stable library can go years without 
 
 The GitHub icon beside the logo opens the source repository. The footer links to [the author](https://skadio.github.io/), [the source](https://github.com/skadio/starlens) and the [Apache 2.0 license](LICENSE).
 
+## Share a public library
+
+Open the username menu and choose **Copy share link**. For example, [open skadio’s public stars](https://skadio.github.io/starlens/?username=skadio). The link contains the active GitHub username only. Search text, filters, selections and the local database stay on your device.
+
+A valid `?username=` link skips the welcome screen. StarLens uses the visitor’s own cache and the usual refresh rules. Opening, reloading or syncing the shared library leaves the remembered username unchanged. Open the base URL to return to your saved library. Explicitly switching to a different username removes the link parameter and saves that username after a successful load.
+
+An empty, repeated or malformed username opens the welcome screen with a validation message. If clipboard access is blocked, copy the displayed URL manually.
+
 ## Repository health filters
 
 Use the one-click pill controls to set **Archived** and **Forks** independently to All, Hide or Only. Choose Only for both to find archived forks. Reset restores both to All.
@@ -53,7 +61,7 @@ If the browser blocks storage, a successful import can still be browsed in memor
 
 - StarLens reads public stars without a GitHub login, password, OAuth grant or API token. It has no analytics or application server. Queries stay in worker and UI memory.
 - GitHub Pages serves the app, Transformers.js and ONNX WebAssembly. GitHub receives public username and avatar requests. Hugging Face and its delivery providers serve a pinned model revision. These services receive normal network metadata such as IP addresses. Avatar requests may reflect which results are visible.
-- The selected username is stored under `starlensdb.user` in localStorage. The IndexedDB database `starlensdb` contains public library snapshots and vectors. Other projects on the same origin share the browser storage boundary. Avoid sensitive search text on shared devices.
+- The remembered username is stored under `starlensdb.user` in localStorage. Shared usernames are visible in the URL and may appear in browser history and hosting logs. The IndexedDB database `starlensdb` contains public library snapshots and vectors, including libraries opened through shared links. Other projects on the same origin share the browser storage boundary. Avoid sensitive search text on shared devices.
 - Open the username menu and choose **Clear local libraries** to remove the selected username and all libraries and vectors in `starlensdb`. This leaves GitHub unchanged and does not clear cached runtime or model files. Close other tabs first. The rename from `mystarsdb` starts a fresh cache and replaces the remembered username key `mystarsdb.user`. Enter your username once to rebuild the library. Old entries remain untouched. To reclaim space, delete only the old database and key you recognize in browser developer tools.
 - Anonymous [GitHub API limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) apply per IP. Shared networks can exhaust the quota. Large libraries need time, bandwidth and device storage on the first visit.
 
@@ -105,7 +113,7 @@ GitHub receives requests for stars and avatars. Search text stays on your device
 
 ### Opening a library
 
-The first visit loads only the static interface. Until a username is submitted, the app starts no worker and requests no avatars, stars, model files or inference runtime. After a successful library load it remembers the selected username in localStorage. Returning visitors go straight to their library. Clearing local libraries restores the welcome screen. The worker checks the user's snapshot in IndexedDB. **Sync** forces a fresh import. Otherwise the worker fetches stars only when opening a missing or expired library.
+With no shared or saved username, the welcome screen starts no worker and requests no avatars, stars, model files or inference runtime. A valid shared link opens its library automatically, even on a first visit. Otherwise returning visitors go straight to their saved library. Clearing local libraries restores the welcome screen. The worker checks the user's snapshot in IndexedDB. **Sync** forces a fresh import. Otherwise the worker fetches stars only when opening a missing or expired library.
 
 ```mermaid
 flowchart TD

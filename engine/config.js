@@ -235,11 +235,15 @@ export const labels = {
   weightHint: "Higher values favor literal terms in Hybrid.",
   waiting: "Waiting for local embeddings…",
   privacy:
-    "Public stars and vectors are cached in this browser. Shared device? Clear the local library when finished.",
+    "Public stars and vectors are cached in this browser. JSON includes all cached usernames, public stars and saved vectors.",
   download: "Download local database",
   downloading: "Preparing download…",
-  downloadNote:
-    "JSON includes all cached usernames, public stars and saved vectors.",
+  sharedDevice: "Shared device? Clear the local library when finished.",
+  invalidLink:
+    "This link needs one valid GitHub username. Enter a username to continue.",
+  copyLink: "Copy share link",
+  copied: "Link copied",
+  manualCopy: "Copy this link manually",
   downloadError: "Could not export the database. Try again.",
   clearData: "Clear local libraries",
   confirmClear:

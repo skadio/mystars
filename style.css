@@ -348,6 +348,7 @@ b {
   opacity: 0.6;
 }
 .privacy {
+  margin: 16px 0 4px;
   display: block;
   font-size: 0.9rem;
   overflow: visible;

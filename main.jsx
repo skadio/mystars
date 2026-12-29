@@ -15,6 +15,7 @@ import {
   X,
   CodeXml,
 } from "lucide-react";
+import { homeCamera } from "./engine/galaxy.js";
 import "./style.css";
 import { Explore, Scope } from "./Explore";
 
@@ -329,7 +330,7 @@ function Welcome({ submit, invalid }) {
     </main>
   );
 }
-const homeCamera = { x: 0, y: 0, z: 1 };
+
 function App() {
   const [tab, show] = useState("Search");
 
@@ -337,29 +338,29 @@ function App() {
   const [history, remember] = useState([]);
   const [camera, setCamera] = useState(homeCamera);
   const view = tab === "Search" ? (similar ? "Similar" : null) : tab;
-  function select(next) {
-    remember(next);
-    const selection = next.at(-1) || null;
-    const sort =
-      next.length < history.length
-        ? history[next.length].previousSort
-        : selection?.cluster
-          ? "centroid"
-          : f.sort === "centroid"
-            ? "auto"
-            : f.sort;
-    set({ selection, sort, focus: null });
-    showSimilar(false);
-    setCamera(homeCamera);
+  function restore(index) {
+    const previous = history[index];
+    remember(history.slice(0, index));
+    set({
+      selection: previous.selection,
+      sort: previous.sort,
+      focus: previous.focus,
+    });
+    show(previous.tab);
+    showSimilar(previous.similar);
+    setCamera(previous.camera);
   }
-  function pick(name, ids, cluster = null) {
-    select([...history, { name, ids, cluster, previousSort: f.sort }]);
-    if (
-      cluster ||
-      view === "Clusters" ||
-      view === "Overlap" ||
-      view === "Similar"
-    )
+  function pick(name, ids, cluster = null, nextCamera = homeCamera) {
+    const { selection, sort, focus } = f;
+    remember([...history, { selection, sort, focus, tab, similar, camera }]);
+    set({
+      selection: { name, ids, cluster },
+      sort: cluster ? "centroid" : sort === "centroid" ? "auto" : sort,
+      focus: null,
+    });
+    setCamera(nextCamera);
+    showSimilar(false);
+    if (cluster || ["Clusters", "Overlap", "Similar", "Heatmap"].includes(view))
       show("Search");
   }
   function related(id, graph = false) {
@@ -731,9 +732,10 @@ function App() {
           tabIndex={0}
         >
           <Scope
-            history={history}
-            undo={() => select(history.slice(0, -1))}
-            clear={() => select([])}
+            selection={f.selection}
+            depth={history.length}
+            undo={() => restore(history.length - 1)}
+            clear={() => restore(0)}
             count={state.count ?? 0}
           />
           {state.status === messages.fallback && (

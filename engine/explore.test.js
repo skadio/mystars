@@ -1,3 +1,4 @@
+import { fitRegion, homeCamera } from "./galaxy.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -229,4 +230,43 @@ test("primary groups retain shared labels when a pair appears earlier", () => {
   const { map } = atlas(rows, points, false);
   assert.equal(map[2].topic, "solver");
   assert.notEqual(map[0].topic, map[2].topic);
+});
+
+test("Galaxy fits a region from a panned and zoomed view", () => {
+  const camera = { x: -230, y: -150, z: 2 };
+  const box = { x: 120, y: 90, width: 100, height: 70 };
+  const next = fitRegion(camera, box);
+  assert.ok(next.z > camera.z);
+  const { width, height, padding, maxZoom } = exploration.galaxy;
+  for (const [axis, size, span] of [
+    ["x", width, box.width],
+    ["y", height, box.height],
+  ]) {
+    const start = ((box[axis] - camera[axis]) * next.z) / camera.z + next[axis];
+    const end = start + (span * next.z) / camera.z;
+    assert.ok(start >= padding - 1e-8 && end <= size - padding + 1e-8);
+    assert.ok(Math.abs(start + end - size) < 1e-8);
+  }
+  assert.equal(
+    fitRegion(homeCamera, { x: 10, y: 10, width: 0, height: 0 }).z,
+    maxZoom,
+  );
+  assert.deepEqual(
+    fitRegion(homeCamera, { x: 0, y: 0, width, height }),
+    homeCamera,
+  );
+});
+test("heatmap keeps unassigned last and row IDs span every activity band", () => {
+  const rows = docs.map((d, i) => ({ ...d, pushed: i === 0 ? 0 : d.pushed }));
+  const points = rows.map(({ id }) => ({
+    id,
+    group: id < 2 ? 0 : -1,
+    topic: id < 2 ? "solver" : "Unassigned",
+  }));
+  const { lines } = heatmap(rows, points, new Date("2025-02-01"));
+  assert.deepEqual(
+    lines.map((r) => r.id),
+    [0, -1],
+  );
+  assert.deepEqual(lines[0].cells.flat(), [1, 0]);
 });

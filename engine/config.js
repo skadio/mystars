@@ -98,6 +98,7 @@ export const exploration = {
   outliers: "Unassigned",
   maxClusterSize: 30,
 
+  galaxy: { width: 820, height: 420, maxZoom: 64, padding: 18 },
   neighbors: 14,
   epochs: 150,
   links: 8,

@@ -31,14 +31,14 @@ Star counts are read-only. Manage your stars directly on GitHub, then use **Sync
 
 ## Explore your stars
 
-All six tabs share the query, filters and selected repositories. The panel icon beside Search hides or restores the filters without changing them. Try **Heatmap**, select a cluster and activity range, then switch to **Search** to read the matching descriptions. **Back** restores the previous selection. Clear the selection to return to all matches. Selections last until you reload or change accounts.
+All six tabs share the query, filters and selected repositories. The panel icon beside Search hides or restores the filters without changing them. Try **Heatmap**, select a cluster and activity range, then switch to **Search** to read the matching descriptions. **Back** restores the previous tab, selection, sort and Galaxy view. After multiple selections, **Clear selection** returns to the view before the first selection. Both keep your query and sidebar filters. Selections last until you reload or change accounts.
 
 | View | What to try |
 | --- | --- |
-| Galaxy | Zoom, pan or use **Select area** to draw a rectangle. Click a point in pan mode to open its graph. |
+| Galaxy | Zoom, pan or use **Select area** to zoom to a rectangle and filter all tabs. Click a point in pan mode to open its graph. |
 | Clusters | [See how groups get their names](#how-embeddings-and-clustering-work) and browse their most representative repositories first. |
 | Graph | Click a neighbor to recenter the graph or select the neighborhood to inspect it in Search. |
-| Heatmap | Select a cluster and time since the last push. Repositories awaiting clustering appear under Unclustered. |
+| Heatmap | Select a row label for the entire cluster or a cell for one activity range. Unassigned appears last. Repositories awaiting clustering appear under Unclustered. |
 | Overlap | Adjust the minimum similarity and choose **Compare** to see a pair in Search. |
 
 Use **Open graph** on an indexed result to center it, or click the body of a result in Graph. Repository titles still open GitHub. Use **Find similar** directly on a search result. It looks within current matches, so broaden the query if you only have one result.

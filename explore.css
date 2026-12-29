@@ -295,6 +295,17 @@ article > div {
   border: 0;
   justify-content: center;
 }
+.matrix tbody th {
+  padding: 0;
+}
+.matrix th button {
+  background: transparent;
+  color: var(--accent);
+  padding: 6px;
+  text-align: left;
+  justify-content: space-between;
+  white-space: normal;
+}
 .matrix button:enabled:hover {
   outline: 2px solid #d9cdff;
 }

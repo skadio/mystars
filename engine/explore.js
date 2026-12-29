@@ -103,7 +103,9 @@ export function heatmap(rows, points, now = new Date()) {
     row.cells[months.findIndex((t) => r.pushed >= t)].push(r.id);
     row.count++;
   }
-  const lines = [...groups.values()].sort((a, b) => b.count - a.count);
+  const lines = [...groups.values()].sort(
+    (a, b) => Number(a.id === -1) - Number(b.id === -1) || b.count - a.count,
+  );
   return {
     lines,
     max: Math.max(

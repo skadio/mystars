@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Scan, Move, Plus, Minus, Maximize2, ArrowLeft, X } from "lucide-react";
 import { exploration as cfg, github } from "./engine/config";
+import { fitRegion, homeCamera } from "./engine/galaxy.js";
 import "./explore.css";
 
 const color = (i) => (i < 0 ? "#9698a6" : cfg.palette[i % cfg.palette.length]);
@@ -21,9 +22,9 @@ function activate(fn) {
   };
 }
 
-export function Scope({ history, undo, clear, count }) {
-  if (!history.length) return null;
-  const { cluster } = history.at(-1);
+export function Scope({ selection, depth, undo, clear, count }) {
+  if (!selection) return null;
+  const { cluster } = selection;
   return (
     <div className="scope">
       <button onClick={undo} title="Undo last selection">
@@ -31,7 +32,7 @@ export function Scope({ history, undo, clear, count }) {
         Back
       </button>
       <span>
-        {history.at(-1).name} · {count} matches
+        {selection.name} · {count} matches
         {cluster && (
           <small>
             Full cluster · cohesion {cluster.cohesion.toFixed(2)} · closest repo{" "}
@@ -43,10 +44,12 @@ export function Scope({ history, undo, clear, count }) {
           </small>
         )}
       </span>
-      <button onClick={clear}>
-        Clear selection
-        <X />
-      </button>
+      {depth > 1 && (
+        <button onClick={clear}>
+          Clear selection
+          <X />
+        </button>
+      )}
     </div>
   );
 }
@@ -84,8 +87,7 @@ function Groups({ groups, pick, compact = false }) {
   );
 }
 
-const W = 820,
-  H = 420;
+const { width: W, height: H, maxZoom } = cfg.galaxy;
 function Galaxy({ points, groups, pick, graph, camera, setCamera }) {
   const svg = useRef(),
     drag = useRef();
@@ -100,7 +102,7 @@ function Galaxy({ points, groups, pick, graph, camera, setCamera }) {
     return p.matrixTransform(svg.current.getScreenCTM().inverse());
   }
   function zoom(factor) {
-    const scale = Math.max(1, Math.min(8, z * factor));
+    const scale = Math.max(1, Math.min(maxZoom, z * factor));
     setCamera({
       z: scale,
       x: Math.max(
@@ -153,7 +155,8 @@ function Galaxy({ points, groups, pick, graph, camera, setCamera }) {
         )
         .map((d) => d.id);
       if (ids.length) {
-        pick("Galaxy region", ids);
+        pick("Galaxy region", ids, null, fitRegion(camera, box));
+        peek(null);
         changeTool(false);
       }
     }
@@ -185,15 +188,12 @@ function Galaxy({ points, groups, pick, graph, camera, setCamera }) {
           </button>
           <button
             aria-label="Zoom in"
-            disabled={z >= 8}
+            disabled={z >= maxZoom}
             onClick={() => zoom(1.5)}
           >
             <Plus />
           </button>
-          <button
-            aria-label="Fit galaxy"
-            onClick={() => setCamera({ x: 0, y: 0, z: 1 })}
-          >
+          <button aria-label="Fit galaxy" onClick={() => setCamera(homeCamera)}>
             <Maximize2 />
           </button>
         </div>
@@ -201,7 +201,7 @@ function Galaxy({ points, groups, pick, graph, camera, setCamera }) {
       <svg
         className={"sky " + (brush ? "brush" : "")}
         ref={svg}
-        viewBox="0 0 820 420"
+        viewBox={["0", "0", W, H].join(" ")}
         aria-label="Semantic Galaxy"
         onPointerDown={down}
         onPointerMove={move}
@@ -242,7 +242,7 @@ function Galaxy({ points, groups, pick, graph, camera, setCamera }) {
       </svg>
       <small className="caption">
         {brush
-          ? "Drag a rectangle to narrow all tabs."
+          ? "Drag a rectangle to zoom in and filter all tabs."
           : hover
             ? hover.name + " · " + hover.topic
             : "Select a star to explore its neighbors. Pick a cluster below to filter all tabs."}
@@ -268,8 +268,15 @@ function Heatmap({ heat, pick }) {
           <tbody>
             {heat.lines.map((row) => (
               <tr key={row.id}>
-                <th>
-                  {row.name} <small>{row.count}</small>
+                <th scope="row">
+                  <button
+                    title={"Select all matches in " + row.name}
+                    onClick={() =>
+                      pick(row.name, row.cells.flat(), row.cluster)
+                    }
+                  >
+                    <span>{row.name}</span> <small>{row.count}</small>
+                  </button>
                 </th>
                 {row.cells.map((ids, i) => {
                   const label = row.name + " · " + cfg.bands[i][1];

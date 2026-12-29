@@ -66,8 +66,10 @@ export function legendScope(selection, groupId, band) {
 export function legendFilters(filters) {
   if (
     !filters.selection?.legend ||
-    !["Galaxy", "Clusters", "Heatmap"].includes(filters.view) ||
-    (filters.selection.legend.band != null && filters.view !== "Heatmap")
+    !["Galaxy", "Clusters", "Heatmap", "Trends"].includes(filters.view) ||
+    ((filters.selection.legend.band != null ||
+      typeof filters.selection.legend.groupId === "string") &&
+      !["Heatmap", "Trends"].includes(filters.view))
   )
     return filters;
   const ids = filters.selection.legend.parentIds;

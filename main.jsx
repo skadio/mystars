@@ -49,7 +49,7 @@ function age(time) {
         : [days, labels.day];
   return n + " " + unit + (n > 1 ? "s" : "") + labels.ago;
 }
-function Repo({ r, related, indexed, graph, center }) {
+function Repo({ showDate, r, related, indexed, graph, center }) {
   const [owner, name] = r.name.split("/");
   return (
     <article
@@ -104,6 +104,11 @@ function Repo({ r, related, indexed, graph, center }) {
             <GitCommitHorizontal size={17} />
             {labels.push} {age(r.pushed)}
           </span>
+          {showDate && r.starredAt > 0 && (
+            <span>
+              Starred {new Date(r.starredAt).toISOString().slice(0, 10)}
+            </span>
+          )}
           <div className="related">
             <button
               className="link"
@@ -703,6 +708,7 @@ function App() {
               "Graph",
               "Heatmap",
               "Overlap",
+              "Trends",
             ].map((name) => (
               <button
                 key={name}
@@ -801,6 +807,9 @@ function App() {
           ) : (
             state.items.map((r) => (
               <Repo
+                showDate={
+                  view === "Trends" || (view === "Heatmap" && f.heatYears)
+                }
                 key={r.id}
                 r={r}
                 indexed={

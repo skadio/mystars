@@ -31,17 +31,37 @@ Star counts are read-only. Manage your stars directly on GitHub, then use **Sync
 
 ## Explore your stars
 
-All six tabs share the query, filters and selected repositories. The panel icon beside Search hides or restores the filters without changing them. Try **Heatmap**, select a cluster and activity range, then switch to **Search** to read the matching descriptions. **Back** restores the previous tab, selection, sort and Galaxy view. After multiple selections, **Clear selection** returns to the view before the first selection. Both keep your query and sidebar filters. Selections last until you reload or change accounts.
+All seven tabs share the query, filters and selected repositories. The panel icon beside Search hides or restores the filters without changing them. Try **Heatmap**, select a cluster and activity range, then switch to **Search** to read the matching descriptions. **Back** restores the previous tab, selection, sort and Galaxy view. After multiple selections, **Clear selection** returns to the view before the first selection. Both keep your query and sidebar filters. Selections last until you reload or change accounts.
 
 | View | What to try |
 | --- | --- |
 | Galaxy | Zoom, pan or use **Select area** to zoom to a rectangle and filter all tabs. Click a cluster below the map to fit its members in Galaxy. The highlighted cluster stays in the list alongside the other clusters. Choose another to switch directly or click the highlighted cluster again to zoom out. **Back** restores the map from before the first pick. Click a point in pan mode to open its graph. |
 | Clusters | Pick a card to filter repositories below the scrollable grid. Click another to switch, or click the highlighted card again to clear it. [How clusters get their names](#how-embeddings-and-clustering-work). |
 | Graph | Click a neighbor to recenter the graph or select the neighborhood to inspect it in Search. |
-| Heatmap | Select a column header for a last-push range across all matching clusters, a row label for a whole cluster, or a cell for their intersection. The heatmap stays visible above the matching repositories. Click a different column, row or cell to switch, or click the highlighted selection again to clear it. Unassigned appears last. Repositories awaiting clustering appear under Unclustered. |
+| Trends | Follow broad topics over time in Evolution, compare recent interests in Emerging, or inspect first, peak and latest activity in Interest Lifecycle. |
+| Heatmap | Switch between **Cluster / last push** and **Trend / year starred**. Select a column header for a range across all matching rows, a row label for a whole cluster, or a cell for their intersection. The heatmap stays visible above the matching repositories. Click a different column, row or cell to switch, or click the highlighted selection again to clear it. Unassigned appears last. Repositories awaiting clustering appear under Unclustered. |
 | Overlap | Adjust the minimum similarity and choose **Compare** to see a pair in Search. |
 
 Use **Open graph** on an indexed result to center it, or click the body of a result in Graph. Repository titles still open GitHub. Use **Find similar** directly on a search result. It looks within current matches, so broaden the query if you only have one result.
+
+## Trends and starring history
+
+**Sync once if your library predates Trends.** The normal public stars request now asks for `application/vnd.github.star+json`. Each entry pairs a repository with its `starred_at` date. StarLens saves that date locally as `starredAt`. This adds no requests per repository and the date is never embedded. Missing dates are flagged and excluded from time charts. Last push still measures project activity.
+
+This is a history of **currently starred public repositories**. Removed stars are absent. Topics reflect today's repository metadata. A later sync can change the grouping, so these charts are a retrospective view of your current library.
+
+### From clusters to broad topics
+
+The worker groups whole Leiden clusters using spherical k-means on their existing embedding centroids. It starts with the largest cluster, then favors seeds with many members and a large squared cosine distance to the nearest seed. Each cluster gets one vote when updating centers. The topic count scales with the square root of twice the cluster count, capped at 14. Labels combine leading cluster terms, favoring high-ranked terms from clusters near the topic center.
+
+The worker builds this grouping across the indexed library before applying search and sidebar filters. Changing the time range never reruns Leiden or splits clusters. Unassigned and pending repositories contribute to totals but do not receive emerging topic labels. Calculations run locally in `engine/trends.js` with settings in `engine/config.js`.
+
+### Reading the charts
+
+- **Evolution** starts with five years in calendar quarters. Change the range and bucket size to zoom in. Ribbon thickness represents star count or share of that period's stars. Select a ribbon for its topic or a bar for its period. Dates use UTC and edge periods can be partial.
+- **Emerging** compares adjacent windows of the same length (90 days by default). Change is measured in percentage points of all dated stars in each window. If either window is empty, the share change is unavailable. Fewer than three stars in both windows means low activity. A topic appearing only in the latest window is emerging, or rediscovered if seen earlier. A topic disappearing is fading. Otherwise a gain or loss of at least two percentage points means growing or fading. Select a topic to inspect both windows.
+- **Interest Lifecycle** shows first and latest stars, distinct active months and the busiest month within the range. Select a period to see the repositories behind it.
+- **Heatmap → Trend / year starred** shows the full dated history. Select a topic, calendar year or cell to filter the list. Select it again to clear it. Switch to **Cluster / last push** to explore maintenance activity.
 
 ## Advanced search
 
@@ -239,7 +259,7 @@ StarLens skips phrases that contain or are contained in a higher-ranked choice. 
 | `libraries` | `user` (lowercase GitHub login) | `time` is the last successful fetch in Unix milliseconds. `data` is the array of public repos, newest star first. A successful sync replaces this record. |
 | `minilm` | `id` (numeric GitHub repository ID) | `text` is the encoder input. `vector` is a normalized Float32Array. `format` records the encoder name, task, quantization, pooling, normalization and revision as a JSON string. |
 
-Each entry in `libraries.data` has `id`, `name` (owner/repo), `avatar`, `description`, `topics`, `language`, `stars`, `pushed` (Unix milliseconds or zero), `archived` and `fork`. There are no secondary indexes. To look up a repo's vector, match its ID to `minilm.id`. Two users who star the same repo share one vector in that browser. The worker reuses it only when the input text and encoder format match.
+Each entry in `libraries.data` has `id`, `name` (owner/repo), `avatar`, `description`, `topics`, `language`, `stars`, `starredAt` and `pushed` (Unix milliseconds or zero), `archived` and `fork`. There are no secondary indexes. To look up a repo's vector, match its ID to `minilm.id`. Two users who star the same repo share one vector in that browser. The worker reuses it only when the input text and encoder format match.
 
 Each 384-component vector takes 1,536 bytes, or about 1.46 MiB for 1,000 repos before metadata and storage overhead. [The exporter](engine/snapshot.js) writes a top-level `database` name plus `libraries` and `minilm` arrays. It converts typed vectors to lists of decimal numbers, so JSON files can be considerably larger.
 

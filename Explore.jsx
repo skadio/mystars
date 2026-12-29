@@ -1,3 +1,4 @@
+import { Trends, DateNotice } from "./Trends";
 import React, { useRef, useState } from "react";
 import { Scan, Move, Plus, Minus, Maximize2, ArrowLeft, X } from "lucide-react";
 import { exploration as cfg, github } from "./engine/config";
@@ -270,7 +271,9 @@ function Galaxy({ points, active, groups, pick, graph, camera, setCamera }) {
   );
 }
 
-function Heatmap({ heat, pick, active }) {
+function Heatmap({ heat, pick, active, years }) {
+  const ranges = years ? heat.labels : cfg.bands.map(([, name]) => name);
+  const band = (i) => (years ? "year-" + ranges[i] : i);
   const column = active?.groupId == null ? active?.band : undefined;
   return (
     <>
@@ -278,11 +281,12 @@ function Heatmap({ heat, pick, active }) {
         <table>
           <thead>
             <tr>
-              <th>Cluster / last push</th>
-              {cfg.bands.map(([, range], i) => {
+              <th>{years ? "Trend / year starred" : "Cluster / last push"}</th>
+              {ranges.map((range, i) => {
                 const ids = heat.columns[i];
-                const selected = column === i;
-                const label = "Last push · " + range;
+                const selected = column === band(i);
+                const label =
+                  (years ? "Year starred · " : "Last push · ") + range;
                 return (
                   <th key={range} scope="col">
                     <button
@@ -296,7 +300,7 @@ function Heatmap({ heat, pick, active }) {
                       }
                       disabled={!ids.length && !selected}
                       onClick={() =>
-                        pick(label, ids, null, homeCamera, null, i)
+                        pick(label, ids, null, homeCamera, null, band(i))
                       }
                     >
                       {range}
@@ -336,17 +340,20 @@ function Heatmap({ heat, pick, active }) {
                     </button>
                   </th>
                   {row.cells.map((ids, i) => {
-                    const label = row.name + " · " + cfg.bands[i][1];
+                    const label = row.name + " · " + ranges[i];
                     return (
                       <td
                         key={i}
-                        className={column === i ? "selectedColumn" : undefined}
+                        className={
+                          column === band(i) ? "selectedColumn" : undefined
+                        }
                       >
                         <button
                           title={label + " · " + ids.length}
                           aria-label={label + " · " + ids.length}
                           aria-pressed={
-                            active?.groupId === row.id && active.band === i
+                            active?.groupId === row.id &&
+                            active.band === band(i)
                           }
                           disabled={!ids.length}
                           style={{
@@ -358,7 +365,14 @@ function Heatmap({ heat, pick, active }) {
                               : undefined,
                           }}
                           onClick={() =>
-                            pick(label, ids, row.cluster, homeCamera, row.id, i)
+                            pick(
+                              label,
+                              ids,
+                              row.cluster,
+                              homeCamera,
+                              row.id,
+                              band(i),
+                            )
                           }
                         >
                           {ids.length || "·"}
@@ -567,12 +581,56 @@ export function Explore({
   let content;
   if (visual.failed)
     content = <p>Could not calculate this view. Try a smaller library.</p>;
-  else if (!count && !visual.groups?.length && !visual.heat?.lines.length)
-    content = <p>No repositories in this view.</p>;
-  else if (view === "Heatmap" && visual.heat)
+  else if (view === "Trends")
     content = (
-      <Heatmap heat={visual.heat} pick={pick} active={f.selection?.legend} />
+      <Trends
+        f={f}
+        set={set}
+        data={visual.history}
+        indexed={indexed}
+        pick={pick}
+      />
     );
+  else if (view === "Heatmap")
+    content = (
+      <>
+        <div className="chartBar">
+          <div>
+            <button
+              aria-pressed={!f.heatYears}
+              onClick={() => set({ heatYears: false })}
+            >
+              Cluster / last push
+            </button>
+            <button
+              aria-pressed={f.heatYears}
+              onClick={() => set({ heatYears: true })}
+            >
+              Trend / year starred
+            </button>
+          </div>
+        </div>
+        {!visual.heat || Boolean(visual.years) !== f.heatYears ? (
+          <small>Preparing heatmap…</small>
+        ) : (
+          <>
+            <DateNotice data={visual.heat} />
+            {visual.heat.lines.length ? (
+              <Heatmap
+                heat={visual.heat}
+                years={f.heatYears}
+                pick={pick}
+                active={f.selection?.legend}
+              />
+            ) : (
+              <small>No matching repositories for this view.</small>
+            )}
+          </>
+        )}
+      </>
+    );
+  else if (!count && !visual.groups?.length)
+    content = <p>No repositories in this view.</p>;
   else if (view === "Galaxy" && visual.points?.length)
     content = (
       <Galaxy

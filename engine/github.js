@@ -12,7 +12,12 @@ export async function stars(user, progress, request = fetch) {
   for (let page = 1; ; page++) {
     const res = await request(
       `${github.api}/users/${user}/starred?per_page=${github.pageSize}&page=${page}&sort=${github.order}&direction=${github.direction}`,
-      { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" },
+      {
+        headers: { Accept: github.starMediaType },
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        cache: "no-store",
+      },
     );
     if (!res.ok)
       throw Error(
@@ -23,10 +28,12 @@ export async function stars(user, progress, request = fetch) {
             : messages.unavailable,
       );
     const rows = await res.json();
-    for (const r of rows) {
+    for (const entry of rows) {
+      const r = entry.repo ?? entry;
       if (r.private || r.disabled) continue;
       repos.set(r.id, {
         id: r.id,
+        starredAt: Date.parse(entry.starred_at) || 0,
         name: r.full_name,
         avatar: r.owner.avatar_url,
         description: r.description || "",

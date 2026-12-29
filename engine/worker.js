@@ -89,7 +89,9 @@ async function openLibrary(user, refresh) {
 }
 let lastQuery, lastVector;
 const phraseVectors = new Map();
-let labeling,
+let atlasData,
+  broad,
+  labeling,
   map = [],
   nextLayout = 0,
   lastPairs;
@@ -120,7 +122,8 @@ async function linked(items, data) {
     (vectors.size >= nextLayout ||
       (vectors.size === rows.length && map.length !== rows.length))
   ) {
-    const atlasData = atlas(rows, vectors, false);
+    atlasData = atlas(rows, vectors, false);
+    broad = null;
     map = atlasData.map;
     labeling =
       vectors.size === rows.length
@@ -132,6 +135,15 @@ async function linked(items, data) {
     nextLayout = Math.max(ui.progressEvery, map.length * 2);
   }
   const semantic = await labeling;
+  if (view === "Trends" || (view === "Heatmap" && data.heatYears)) {
+    const { broadTopics, timeline, streamLayers } = await import("./trends.js");
+    if (atlasData) broad ??= broadTopics(atlasData.labels, map);
+    const history = timeline(items, map, broad ?? new Map(), data);
+    if (view === "Heatmap") return { heat: history, years: true };
+    if (history.lines.length && data.trendView === "Evolution")
+      history.layers = streamLayers(history, data.trendShare);
+    return { history };
+  }
   if (view === "Galaxy" && map.length && map[0].x == null) layout(map, vectors);
 
   const ids = new Set(items.map((r) => r.id));

@@ -1,0 +1,164 @@
+.trends select {
+  width: auto;
+  max-width: 100%;
+  font-size: 0.87rem;
+  padding: 6px 9px;
+}
+.explorer .chartBar button[aria-pressed="true"],
+.topicKeys button[aria-pressed="true"],
+.trendTable button[aria-pressed="true"] {
+  background: #393053;
+  color: #f2ecff;
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.trendPlot,
+.trendTable {
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.trendHint,
+.dateNote {
+  display: block;
+  margin: 6px 0 10px;
+  font-size: 0.86rem;
+  color: #bdb8d2;
+}
+.trendCanvas svg {
+  display: block;
+  width: 100%;
+  height: clamp(145px, 22vh, 260px);
+  background: repeating-linear-gradient(
+    90deg,
+    #ffffff09 0 1px,
+    transparent 1px 14.28%
+  );
+  margin: 4px 0;
+}
+.trendCanvas path {
+  cursor: pointer;
+  stroke: #1b1927;
+  stroke-width: 0.7;
+  transition: opacity 0.12s;
+}
+.timeBars {
+  display: flex;
+  height: 48px;
+  margin: 4px 0 26px;
+}
+.timeBars button,
+.lifeTrack button {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  border-radius: 3px;
+  padding: 0;
+  background: transparent;
+}
+.timeBars i {
+  position: absolute;
+  bottom: 0;
+  left: 10%;
+  width: 80%;
+  min-height: 0;
+  background: #9384c7;
+  border-radius: 3px 3px 0 0;
+}
+.timeBars button[aria-pressed="true"] i,
+.timeBars button:hover i {
+  background: #66e1cd;
+}
+.timeBars small {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  white-space: nowrap;
+  padding-top: 4px;
+  font-size: 0.75rem;
+}
+.timeBars button:last-child small {
+  left: auto;
+  right: 0;
+}
+.topicKeys {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-height: 168px;
+  overflow: auto;
+}
+.topicKeys button,
+.trendTable th button {
+  background: #22222f;
+  border: 1px solid var(--edge);
+  border-left: 4px solid var(--topic);
+  padding: 5px 8px;
+  font-size: 0.86rem;
+  text-align: left;
+  white-space: normal;
+}
+.topicKeys b {
+  color: var(--topic);
+}
+.trendTable {
+  max-height: 46vh;
+}
+.trendTable table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+.trendTable th,
+.trendTable td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--edge);
+  text-align: right;
+  white-space: nowrap;
+}
+.trendTable th:first-child {
+  text-align: left;
+  min-width: 145px;
+}
+.trendTable thead th {
+  position: sticky;
+  top: 0;
+  background: #1b1b24;
+  z-index: 2;
+  color: #bbb7ce;
+}
+.trendTable .gain {
+  color: #67e2c2;
+}
+.trendTable .loss {
+  color: #ff989e;
+}
+.lifeTrack {
+  display: flex;
+  gap: 2px;
+  min-width: 220px;
+  height: 22px;
+}
+.lifeTrack button {
+  min-width: 8px;
+  background: #302e40;
+}
+.lifeTrack button[aria-pressed="true"] {
+  outline: 2px solid white;
+  opacity: 1 !important;
+}
+@media (max-width: 700px) {
+  .topTabs .tabLinks button {
+    font-size: min(3.05vw, 0.9rem);
+  }
+  .trends .chartBar {
+    font-size: 0.84rem;
+  }
+  .trends .chartBar > div {
+    gap: 4px;
+  }
+  .trends .chartBar button {
+    font-size: inherit;
+  }
+}

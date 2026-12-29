@@ -4,6 +4,7 @@ export const github = {
   avatars: "https://avatars.githubusercontent.com/",
   web: "https://github.com",
   pageSize: 100,
+  starMediaType: "application/vnd.github.star+json",
   order: "created",
   direction: "desc",
   maxUsername: 39,
@@ -133,7 +134,34 @@ export const exploration = {
     "#cae978",
   ],
 };
+export const trends = {
+  maxTopics: 14,
+  iterations: 20,
+  minEvidence: 3,
+  minShareChange: 2,
+  ranges: [
+    [3, "3 months"],
+    [12, "1 year"],
+    [36, "3 years"],
+    [60, "5 years"],
+    [0, "All time"],
+  ],
+  intervals: [
+    [1, "Monthly"],
+    [3, "Quarterly"],
+    [12, "Yearly"],
+  ],
+  windows: [30, 90, 180, 365],
+  views: ["Evolution", "Emerging", "Interest lifecycle"],
+  missingDates: "Select Sync to add the dates you starred these repositories.",
+};
 export const defaults = {
+  heatYears: false,
+  trendView: "Evolution",
+  trendMonths: 60,
+  trendStep: 3,
+  trendDays: 90,
+  trendShare: false,
   selection: null,
   focus: null,
   overlap: exploration.overlap,

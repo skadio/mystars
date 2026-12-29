@@ -35,8 +35,8 @@ All six tabs share the query, filters and selected repositories. The panel icon 
 
 | View | What to try |
 | --- | --- |
-| Galaxy | Zoom, pan or use **Select area** to zoom to a rectangle and filter all tabs. Click a cluster below the map to fit its members in Galaxy. The highlighted cluster stays in the list alongside the other clusters. Choose another to switch directly. **Back** restores the map from before the first pick. Click a point in pan mode to open its graph. |
-| Clusters | [See how groups get their names](#how-embeddings-and-clustering-work) and browse their most representative repositories first. |
+| Galaxy | Zoom, pan or use **Select area** to zoom to a rectangle and filter all tabs. Click a cluster below the map to fit its members in Galaxy. The highlighted cluster stays in the list alongside the other clusters. Choose another to switch directly or click the highlighted cluster again to zoom out. **Back** restores the map from before the first pick. Click a point in pan mode to open its graph. |
+| Clusters | Pick a card to filter repositories below the scrollable grid. Click another to switch, or click the highlighted card again to clear it. [How clusters get their names](#how-embeddings-and-clustering-work). |
 | Graph | Click a neighbor to recenter the graph or select the neighborhood to inspect it in Search. |
 | Heatmap | Select a row label for the entire cluster or a cell for one activity range. Unassigned appears last. Repositories awaiting clustering appear under Unclustered. |
 | Overlap | Adjust the minimum similarity and choose **Compare** to see a pair in Search. |

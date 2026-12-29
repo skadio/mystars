@@ -338,7 +338,7 @@ function App() {
   const [history, remember] = useState([]);
   const [camera, setCamera] = useState(homeCamera);
   const view = tab === "Search" ? (similar ? "Similar" : null) : tab;
-  function restore(index) {
+  function restore(index, stayHere = false) {
     const previous = history[index];
     remember(history.slice(0, index));
     set({
@@ -346,13 +346,16 @@ function App() {
       sort: previous.sort,
       focus: previous.focus,
     });
-    show(previous.tab);
-    showSimilar(previous.similar);
-    setCamera(previous.camera);
+    if (!stayHere) {
+      show(previous.tab);
+      showSimilar(previous.similar);
+    }
+    setCamera(stayHere && !previous.selection ? homeCamera : previous.camera);
   }
   function pick(name, ids, cluster = null, nextCamera = homeCamera, groupId) {
     const { selection, sort, focus } = f;
     const legend = groupId == null ? null : legendScope(selection, groupId);
+    if (groupId != null && !legend) return restore(history.length - 1, true);
     if (!legend || !selection?.legend)
       remember([...history, { selection, sort, focus, tab, similar, camera }]);
     set({
@@ -362,8 +365,7 @@ function App() {
     });
     setCamera(nextCamera);
     showSimilar(false);
-    if (["Clusters", "Overlap", "Similar", "Heatmap"].includes(view))
-      show("Search");
+    if (["Overlap", "Similar", "Heatmap"].includes(view)) show("Search");
   }
   function related(id, graph = false) {
     update((prev) => ({ ...prev, focus: id }));

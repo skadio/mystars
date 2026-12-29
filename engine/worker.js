@@ -214,12 +214,10 @@ onmessage = async ({ data }) => {
     const items = results(rows, search, data, vectors, vector);
     let visual = {};
     try {
-      // Keep the legend scoped to the parent map while results follow the active group.
-      const legend = data.view === "Galaxy" && data.selection?.legend;
-      const mapItems = legend
-        ? results(rows, search, legendFilters(data), vectors, vector)
-        : items;
-      visual = await linked(mapItems, data);
+      const scope = legendFilters(data);
+      const context =
+        scope === data ? items : results(rows, search, scope, vectors, vector);
+      visual = await linked(context, data);
     } catch {
       visual = { failed: true };
     }

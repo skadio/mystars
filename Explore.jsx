@@ -64,17 +64,10 @@ function Groups({ groups, pick, compact = false, active }) {
       {groups.map((g) => (
         <button
           key={g.id}
-          aria-pressed={compact ? active === g.id : undefined}
-          title={"Select " + g.name}
+          aria-pressed={active === g.id}
+          title={(active === g.id ? "Deselect " : "Select ") + g.name}
           style={{ "--tone": color(g.id) }}
-          onClick={() =>
-            pick(
-              g.name,
-              g.ids,
-              g.id >= 0 ? g : null,
-              compact ? g.id : undefined,
-            )
-          }
+          onClick={() => pick(g)}
         >
           <i />
           <span>
@@ -134,10 +127,16 @@ function Galaxy({ points, active, groups, pick, graph, camera, setCamera }) {
     ...p,
     ...galaxyPosition(p, camera),
   }));
-  function selectCluster(name, ids, cluster, groupId) {
+  function selectCluster(group) {
     peek(null);
     changeTool(false);
-    pick(name, ids, cluster, fitCluster(points, ids), groupId);
+    pick(
+      group.name,
+      group.ids,
+      group.id >= 0 ? group : null,
+      fitCluster(points, group.ids),
+      group.id,
+    );
   }
   function down(e) {
     if (e.button !== 0 || (!brush && e.target.closest("circle"))) return;
@@ -264,7 +263,7 @@ function Galaxy({ points, active, groups, pick, graph, camera, setCamera }) {
           ? "Drag a rectangle to zoom in and filter all tabs."
           : hover
             ? hover.name + " · " + hover.topic
-            : "Select a star to explore its neighbors. Pick a cluster below to zoom in and filter all tabs."}
+            : "Select a star to explore its neighbors. Select a cluster to zoom in. Select it again to zoom out."}
       </small>
       <Groups groups={groups} pick={selectCluster} active={active} compact />
     </>
@@ -519,7 +518,7 @@ export function Explore({
   let content;
   if (visual.failed)
     content = <p>Could not calculate this view. Try a smaller library.</p>;
-  else if (!count && !(view === "Galaxy" && visual.points?.length))
+  else if (!count && !visual.groups?.length)
     content = <p>No repositories in this view.</p>;
   else if (view === "Heatmap" && visual.heat)
     content = <Heatmap heat={visual.heat} pick={pick} />;
@@ -541,9 +540,15 @@ export function Explore({
             : visual.semantic === false
               ? "Model unavailable. Labels use coverage and distinctiveness."
               : "Indexing in progress. Clusters may change."}{" "}
-          Select a group to see its members.
+          Select a cluster to filter the list below. Select it again to clear.
         </small>
-        <Groups groups={visual.groups} pick={pick} />
+        <Groups
+          groups={visual.groups}
+          active={f.selection?.legend?.groupId}
+          pick={(g) =>
+            pick(g.name, g.ids, g.id >= 0 ? g : null, homeCamera, g.id)
+          }
+        />
       </>
     );
   else if (view === "Graph" && visual.graph)

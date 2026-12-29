@@ -301,7 +301,8 @@ test("switching Galaxy groups keeps the full legend even for group zero and Unas
   const switched = legendScope({ ids: [0, 1], legend }, -1);
   assert.deepEqual(switched, { groupId: -1, parentIds: undefined });
   assert.equal(
-    legendFilters({ selection: { ids: [2], legend: switched } }).selection,
+    legendFilters({ view: "Galaxy", selection: { ids: [2], legend: switched } })
+      .selection,
     null,
   );
 });
@@ -309,10 +310,26 @@ test("switching Galaxy groups retains the parent region, query and sidebar filte
   const region = { ids: [0, 1, 2, 3, 4] };
   const first = { ids: [0, 1], legend: legendScope(region, 0) };
   const next = { ids: [3, 4], legend: legendScope(first, 1) };
-  const filters = { ...defaults, selection: next, archived: "hide" };
+  const filters = {
+    ...defaults,
+    view: "Galaxy",
+    selection: next,
+    archived: "hide",
+  };
   const search = index(docs);
   const ids = (f) => results(docs, search, f).map((r) => r.id);
   assert.deepEqual(ids(filters), [3, 4]);
   assert.deepEqual(ids(legendFilters(filters)), [0, 1, 3, 4]);
   assert.deepEqual(ids(legendFilters({ ...filters, query: "solver" })), [0, 1]);
+});
+
+test("both pickers toggle the current cluster without narrowing the options", () => {
+  for (const groupId of [0, 1, -1]) {
+    const selection = { ids: [1], legend: legendScope(null, groupId) };
+    assert.equal(legendScope(selection, groupId), null);
+    for (const view of ["Galaxy", "Clusters"])
+      assert.equal(legendFilters({ view, selection }).selection, null);
+    for (const view of [null, "Heatmap", "Graph"])
+      assert.equal(legendFilters({ view, selection }).selection, selection);
+  }
 });

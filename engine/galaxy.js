@@ -52,8 +52,9 @@ export function fitCluster(points, ids) {
   });
 }
 
-// A legend switch stays inside the selection that opened the current map.
+// Both cluster pickers switch within the parent selection. A repeat click clears the pick.
 export function legendScope(selection, groupId) {
+  if (selection?.legend?.groupId === groupId) return null;
   return {
     groupId,
     parentIds: selection?.legend ? selection.legend.parentIds : selection?.ids,
@@ -61,6 +62,11 @@ export function legendScope(selection, groupId) {
 }
 
 export function legendFilters(filters) {
+  if (
+    !filters.selection?.legend ||
+    !["Galaxy", "Clusters"].includes(filters.view)
+  )
+    return filters;
   const ids = filters.selection.legend.parentIds;
   return { ...filters, selection: ids ? { ids } : null };
 }

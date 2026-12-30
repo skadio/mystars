@@ -42,7 +42,7 @@ All seven tabs share the query, filters and selected repositories. The panel ico
 | Heatmap | Switch between **Cluster / last push** and **Trend / year starred**. Select a column header for a range across all matching rows, a row label for a whole cluster, or a cell for their intersection. The heatmap stays visible above the matching repositories. Click a different column, row or cell to switch, or click the highlighted selection again to clear it. Unassigned appears last. Repositories awaiting clustering appear under Unclustered. |
 | Overlap | Adjust the minimum similarity and choose **Compare** to see a pair in Search. |
 
-Use **Open graph** on an indexed result to center it, or click the body of a result in Graph. Repository titles still open GitHub. Use **Find similar** directly on a search result. It looks within current matches, so broaden the query if you only have one result.
+Use **Open graph** on an indexed result to center it, or click the body of a result in Graph. Repository titles still open GitHub. Use **Find similar** directly on a search result. Choosing a tab closes the similarity view. Similarity search looks within current matches, so broaden the query if you only have one result.
 
 ## Trends and starring history
 

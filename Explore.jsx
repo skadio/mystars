@@ -270,7 +270,7 @@ function Heatmap({ heat, pick, active, years }) {
   const column = active?.groupId == null ? active?.band : undefined;
   return (
     <>
-      <div className="matrix">
+      <div className="matrix" style={{ "--columns": ranges.length }}>
         <table>
           <thead>
             <tr>

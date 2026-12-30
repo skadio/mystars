@@ -767,7 +767,10 @@ function App() {
               <button
                 key={name}
                 aria-pressed={tab === name}
-                onClick={() => show(name)}
+                onClick={() => {
+                  showSimilar(false);
+                  show(name);
+                }}
               >
                 {name}
               </button>

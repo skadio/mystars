@@ -222,6 +222,8 @@ article > div {
 }
 .legend strong,
 .groupCards strong {
+  display: block;
+  min-width: max-content;
   color: var(--tone);
   margin-left: auto;
   flex: none;
@@ -238,6 +240,8 @@ article > div {
   margin-top: 6px;
 }
 .groupCards button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) max-content;
   padding: 6px 10px;
   min-height: 40px;
   font-size: 0.9rem;
@@ -287,8 +291,10 @@ article > div {
   max-height: 460px;
 }
 .matrix table {
+  --label-width: clamp(150px, 40vw, 220px);
+  table-layout: fixed;
   width: 100%;
-  min-width: 640px;
+  min-width: calc(var(--label-width) + var(--columns) * 72px + 4px);
   font-size: 0.88rem;
   border-spacing: 4px;
 }
@@ -298,7 +304,7 @@ article > div {
   background: #17171e;
 }
 .matrix th:first-child {
-  max-width: min(220px, 40vw);
+  width: var(--label-width);
   overflow-wrap: anywhere;
   text-align: left;
   position: sticky;
@@ -314,7 +320,8 @@ article > div {
   z-index: 3;
 }
 .matrix th small {
-  display: inline;
+  flex: none;
+  white-space: nowrap;
 }
 .matrix button {
   width: 100%;

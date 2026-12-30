@@ -41,8 +41,7 @@ export function Scope({ selection, depth, undo, clear, count }) {
         {selection.name} · {count} matches
         {cluster && (
           <small>
-            Full cluster · cohesion {cluster.cohesion.toFixed(2)} · closest repo{" "}
-            {cluster.representative}
+            Closest repo {cluster.representative}
             {cluster.coverage != null &&
               " · leading term in " +
                 Math.round(cluster.coverage * 100) +
@@ -71,22 +70,7 @@ function Groups({ groups, pick, compact = false, active }) {
           onClick={() => pick(g)}
         >
           <i />
-          <span>
-            {g.name}
-            {!compact &&
-              (g.id < 0 ? (
-                <small>No strong community match</small>
-              ) : (
-                <>
-                  <small>
-                    Cohesion {g.cohesion.toFixed(2)} · {g.representative}
-                  </small>
-                  {g.terms.length > 2 && (
-                    <small>{g.terms.slice(2).join(" · ")}</small>
-                  )}
-                </>
-              ))}
-          </span>
+          <span>{g.name}</span>
           <strong>{g.ids.length}</strong>
         </button>
       ))}

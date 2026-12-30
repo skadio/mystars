@@ -385,24 +385,19 @@ function App() {
     showSimilar(false);
     if (["Overlap", "Similar"].includes(view)) show("Search");
   }
-  function pickGraph({ center, nodes }, includeCenter) {
-    if (includeCenter && f.selection?.graphScope)
+  function pickGraph({ center, nodes }) {
+    if (f.selection?.graphSort != null)
       return restore(history.length - 1, true);
-    const next = includeCenter ? center : nodes[0];
-    if (!next) return;
     const { selection, sort, focus } = f;
-    const ids = nodes.map((n) => n.id);
-    if (includeCenter) ids.unshift(center.id);
     remember([...history, { selection, sort, focus, tab, similar, camera }]);
     set({
       selection: {
-        name: (includeCenter ? "Graph of " : "Neighbors of ") + center.name,
-        ids,
-        graphScope: includeCenter,
+        name: "Graph of " + center.name,
+        ids: [center.id, ...nodes.map((n) => n.id)],
         graphSort: "center",
       },
       sort: sort === "centroid" ? "auto" : sort,
-      focus: next.id,
+      focus: center.id,
     });
   }
   function related(id, graph = false) {

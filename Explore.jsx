@@ -412,11 +412,6 @@ function Graph({ graph: g, focus, pickGraph, selected }) {
     <>
       <div className="chartBar">
         <RepositoryLink name={center.name} />
-        {nodes.length > 0 && (
-          <button onClick={() => pickGraph(g, false)}>
-            Select neighbors ({repoName(nodes[0])})
-          </button>
-        )}
       </div>
       <div className="graphScroll">
         <svg
@@ -454,7 +449,7 @@ function Graph({ graph: g, focus, pickGraph, selected }) {
             className="graphCenter"
             aria-label={action}
             aria-pressed={selected}
-            {...activate(() => pickGraph(g, true))}
+            {...activate(() => pickGraph(g))}
           >
             <title>{action}</title>
             <rect
@@ -676,7 +671,7 @@ export function Explore({
         graph={visual.graph}
         focus={focus}
         pickGraph={pickGraph}
-        selected={!!f.selection?.graphScope}
+        selected={f.selection?.graphSort != null}
       />
     );
   else if (

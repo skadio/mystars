@@ -60,7 +60,7 @@ export function Scope({ selection, depth, undo, clear, count }) {
       </span>
       {depth > 1 && (
         <button onClick={clear}>
-          Clear selection
+          Clear All Selections
           <X />
         </button>
       )}

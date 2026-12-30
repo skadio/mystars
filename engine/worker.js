@@ -219,7 +219,8 @@ onmessage = async ({ data }) => {
       }
     }
     if (current !== revision) return;
-    const graphSelected = data.view === "Graph" && data.selection?.graphScope;
+    const graphSelected =
+      data.view === "Graph" && data.selection?.graphSort != null;
     const order = graphSelected ? data.selection.graphSort : data.sort;
     const { items, languages, health } = resultsWithCounts(
       rows,

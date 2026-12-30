@@ -596,7 +596,7 @@ function App() {
     dialog.current?.close();
   }
   const count = state.count ?? state.total;
-  const graphSelected = view === "Graph" && f.selection?.graphScope;
+  const graphSelected = view === "Graph" && f.selection?.graphSort != null;
   if (clearing)
     return (
       <main className="welcome" role="status">

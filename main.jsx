@@ -348,6 +348,10 @@ function App() {
   const [history, remember] = useState([]);
   const [camera, setCamera] = useState(homeCamera);
   const view = tab === "Search" ? (similar ? "Similar" : null) : tab;
+  function saveSelection() {
+    const { selection, sort, focus } = f;
+    remember([...history, { selection, sort, focus, tab, similar, camera }]);
+  }
   function restore(index, stayHere = false) {
     const previous = history[index];
     remember(history.slice(0, index));
@@ -370,12 +374,11 @@ function App() {
     groupId,
     band,
   ) {
-    const { selection, sort, focus } = f;
+    const { selection, sort } = f;
     const isPicker = groupId != null || band != null;
     const legend = isPicker ? legendScope(selection, groupId, band) : null;
     if (isPicker && !legend) return restore(history.length - 1, true);
-    if (!legend || !selection?.legend)
-      remember([...history, { selection, sort, focus, tab, similar, camera }]);
+    if (!legend || !selection?.legend) saveSelection();
     set({
       selection: { name, ids, cluster, legend },
       sort: cluster ? "centroid" : sort === "centroid" ? "auto" : sort,
@@ -388,8 +391,8 @@ function App() {
   function pickGraph({ center, nodes }) {
     if (f.selection?.graphSort != null)
       return restore(history.length - 1, true);
-    const { selection, sort, focus } = f;
-    remember([...history, { selection, sort, focus, tab, similar, camera }]);
+    const { sort } = f;
+    saveSelection();
     set({
       selection: {
         name: "Graph of " + center.name,
@@ -878,9 +881,7 @@ function App() {
                 }
                 key={r.id}
                 r={r}
-                indexed={
-                  state.indexed == null || state.indexedIds?.includes(r.id)
-                }
+                indexed={state.indexed == null || r.indexed}
                 related={related}
                 graph={view === "Graph"}
                 center={

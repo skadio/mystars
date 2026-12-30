@@ -85,6 +85,40 @@ export async function semanticLabels({ map, labels }, encode, cache) {
   }
 }
 
+// Filter membership without recalculating the library's clusters or centroids.
+export function clusterView(items, map, view) {
+  const ids = new Set(items.map((r) => r.id));
+  const points = map.filter((p) => ids.has(p.id));
+  const groups = new Map();
+  for (const p of points) {
+    if (!groups.has(p.group))
+      groups.set(p.group, {
+        id: p.group,
+        name: p.topic,
+        coverage: p.coverage,
+        representative: p.representative,
+        scores: {},
+        ids: [],
+      });
+    const group = groups.get(p.group);
+    group.ids.push(p.id);
+    if (p.similarity != null) group.scores[p.id] = p.similarity;
+  }
+  if (view === "Heatmap") {
+    const heat = heatmap(items, points);
+    for (const line of heat.lines)
+      if (line.id >= 0) line.cluster = groups.get(line.id);
+    return { heat };
+  }
+  return {
+    points: view === "Galaxy" ? points : undefined,
+    groups: [...groups.values()].sort(
+      (a, b) =>
+        Number(a.id < 0) - Number(b.id < 0) || b.ids.length - a.ids.length,
+    ),
+  };
+}
+
 export function heatmap(rows, points, now = new Date()) {
   const months = cfg.bands.map(([n]) => (n ? cutoff(n, now) : 0));
   const columns = months.map(() => []);

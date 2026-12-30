@@ -26,9 +26,9 @@ async function prepare() {
         ? []
         : await db.minilm.bulkGet(batch.map((r) => r.id)).catch(() => []);
       batch.forEach((r, i) => {
-        if (reusable(cached[i], searchable(r)))
-          vectors.set(r.id, cached[i].vector);
-        else pending.push(r);
+        const text = searchable(r);
+        if (reusable(cached[i], text)) vectors.set(r.id, cached[i].vector);
+        else pending.push({ id: r.id, text });
       });
     }
     ready = vectors.size > 0;
@@ -37,14 +37,13 @@ async function prepare() {
       indexed: vectors.size,
       status: pending.length ? messages.modelLoading : messages.ready,
     });
-    for (const r of pending) {
-      const text = searchable(r),
-        vector = await embed(text);
-      vectors.set(r.id, vector);
+    for (const { id, text } of pending) {
+      const vector = await embed(text);
+      vectors.set(id, vector);
       if (!temporary)
         try {
           await db.minilm.put({
-            id: r.id,
+            id,
             text,
             vector,
             format: vectorFormat(),
@@ -94,7 +93,7 @@ let atlasData,
 async function linked(items, data) {
   const { view, focus, overlap } = data;
   if (!view) return {};
-  const { atlas, layout, semanticLabels, heatmap, neighborhood, overlaps } =
+  const { atlas, layout, semanticLabels, clusterView, neighborhood, overlaps } =
     await import("./explore.js");
 
   if (view === "Graph" || view === "Similar") {
@@ -142,39 +141,7 @@ async function linked(items, data) {
   }
   if (view === "Galaxy" && map.length && map[0].x == null) layout(map, vectors);
 
-  const ids = new Set(items.map((r) => r.id));
-  const points = map.filter((p) => ids.has(p.id));
-  const groups = new Map();
-  for (const p of points) {
-    if (!groups.has(p.group))
-      groups.set(p.group, {
-        id: p.group,
-        name: p.topic,
-        terms: p.terms,
-        cohesion: p.cohesion,
-        coverage: p.coverage,
-        representative: p.representative,
-        scores: {},
-        ids: [],
-      });
-    const group = groups.get(p.group);
-    group.ids.push(p.id);
-    if (p.similarity != null) group.scores[p.id] = p.similarity;
-  }
-  if (view === "Heatmap") {
-    const heat = heatmap(items, map);
-    for (const line of heat.lines)
-      if (line.id >= 0) line.cluster = groups.get(line.id);
-    return { heat, semantic };
-  }
-  return {
-    points,
-    semantic,
-    groups: [...groups.values()].sort(
-      (a, b) =>
-        Number(a.id < 0) - Number(b.id < 0) || b.ids.length - a.ids.length,
-    ),
-  };
+  return { ...clusterView(items, map, view), semantic };
 }
 onmessage = async ({ data }) => {
   try {
@@ -249,15 +216,12 @@ onmessage = async ({ data }) => {
         visual,
         items: displayed.slice(0, data.limit).map((r) => ({
           ...r,
+          indexed: vectors.has(r.id),
           centroid: data.selection?.cluster?.scores[r.id],
         })),
         count: items.length,
         languages,
         health,
-        indexedIds: displayed
-          .slice(0, data.limit)
-          .filter((r) => vectors.has(r.id))
-          .map((r) => r.id),
       });
       if (!started && rows.length && needsIndex(data, deferred)) {
         started = true;

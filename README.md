@@ -4,6 +4,8 @@
 
 Find a GitHub repository you starred even when you forget its name. Try **extract text from scanned documents**, hide archived repositories, and set **Last push** to **Past year**.
 
+[Explore your stars](#explore-your-stars) · [Run locally](#run-locally) · [How it works](#how-it-works) · [Engine structure](#engine-structure)
+
 ## Use it
 
 1. Enter your public GitHub username and choose **Explore my stars**. Use the username menu to switch libraries. No password or token is required.
@@ -27,19 +29,24 @@ An empty, repeated or malformed username opens the welcome screen with a validat
 
 Use the one-click pill controls to set **Archived** and **Forks** independently to All, Hide or Only. Choose Only for both to find archived forks. Reset restores both to All.
 
+For **Archived** and **Forks**, the count beside **Only** shows how many repositories would match with the other filters unchanged. Language counts reflect the query, sidebar health filters and current selection across all matching repositories. Checking a language narrows the results while leaving counts for other languages visible so you can combine them.
+
 Star counts are read-only. Manage your stars directly on GitHub, then use **Sync** to refresh the library.
 
 ## Explore your stars
+
+**Page Up** and **Page Down** scroll the repository list. Focus the sidebar itself to page through filters.
 
 All seven tabs share the query, filters and selected repositories. The panel icon beside Search hides or restores the filters without changing them. Try **Heatmap**, select a cluster and activity range, then switch to **Search** to read the matching descriptions. **Back** restores the previous tab, selection, sort and Galaxy view. After multiple selections, **Clear All Selections** returns to the view before the first selection. Both keep your query and sidebar filters. Selections last until you reload or change accounts.
 
 | View | What to try |
 | --- | --- |
+| Search | Browse your stars in reverse chronological order or type a query. Switch among [Hybrid, Semantic and Keyword](#advanced-search) to change how results match. |
 | Galaxy | Zoom, pan or use **Select area** to zoom to a rectangle and filter all tabs. Click a cluster below the map to fit its members in Galaxy. The highlighted cluster stays in the list alongside the other clusters. Choose another to switch directly or click the highlighted cluster again to zoom out. **Back** restores the map from before the first pick. Click a point in pan mode to open its graph. |
 | Clusters | Each compact card shows the cluster name and matching repository count. Pick a card to filter repositories below the scrollable grid. Click another to switch, or click the highlighted card again to clear it. [How clusters get their names](#how-embeddings-and-clustering-work). |
-| Graph | Click a neighbor to recenter. Click the center to select the visible graph across tabs. The center stays pinned first and neighbors default to **Center similarity**. Click another node to explore within the selection, or click the center again to restore the previous results. The linked title opens the center repository on GitHub. |
 | Trends | Follow broad topics over time in Evolution, compare recent interests in Emerging, or inspect first, peak and latest activity in Interest Lifecycle. |
-| Heatmap | Switch between **Cluster / last push** and **Trend / year starred**. Select a column header for a range across all matching rows, a row label for a whole cluster, or a cell for their intersection. The heatmap stays visible above the matching repositories. Click a different column, row or cell to switch, or click the highlighted selection again to clear it. Unassigned appears last. Repositories awaiting clustering appear under Unclustered. |
+| Graph | Click a neighbor to recenter. Click the center to select the visible graph across tabs. The center stays pinned first and neighbors default to **Center similarity**. Click another node to explore within the selection, or click the center again to restore the previous results. The linked title opens the center repository on GitHub. |
+| Heatmap | Switch between **Cluster / last push** and **Trend / year starred**. Select a column header for a range across all matching rows, a row label for a whole cluster, or a cell for their intersection. The heatmap stays visible above the matching repositories. Click a different column, row or cell to switch, or click the highlighted selection again to clear it. The **5+ yr** column includes repositories with no recorded push date. Unassigned appears last in the cluster view. Repositories awaiting clustering appear under Unclustered. |
 | Overlap | Adjust the minimum similarity and choose **Compare** to see a pair in Search. |
 
 Use **Open graph** on an indexed result to center it, or click the body of a result in Graph. Repository titles still open GitHub. Use **Find similar** directly on a search result. Choosing a tab closes the similarity view. Similarity search looks within current matches, so broaden the query if you only have one result.
@@ -62,10 +69,6 @@ The worker builds this grouping across the indexed library before applying searc
 - **Emerging** compares adjacent windows of the same length (90 days by default). Change is measured in percentage points of all dated stars in each window. If either window is empty, the share change is unavailable. Fewer than three stars in both windows means low activity. A topic appearing only in the latest window is emerging, or rediscovered if seen earlier. A topic disappearing is fading. Otherwise a gain or loss of at least two percentage points means growing or fading. Select a topic to inspect both windows.
 - **Interest Lifecycle** shows first and latest stars, distinct active months and the busiest month within the range. Select a period to see the repositories behind it.
 - **Heatmap → Trend / year starred** shows the full dated history. Select a topic, calendar year or cell to filter the list. Select it again to clear it. Switch to **Cluster / last push** to explore maintenance activity.
-
-**Page Up** and **Page Down** scroll the repository list. Focus the sidebar itself to page through filters.
-
-For **Archived** and **Forks**, the count beside **Only** shows how many repositories would match with the other filters unchanged. Language counts reflect the query, sidebar health filters and current selection across all matching repositories. Checking a language narrows the results while leaving counts for other languages visible so you can combine them.
 
 ## Advanced search
 
@@ -135,26 +138,64 @@ flowchart TB
 
 GitHub receives requests for stars and avatars. Search text stays on your device. The browser downloads the model files for local inference. No hosted vector database, paid inference endpoint or server credentials are required.
 
-### Opening a library
+### Engine Structure
 
-With no shared or saved username, the welcome screen starts no worker and requests no avatars, stars, model files or inference runtime. A valid shared link opens its library automatically, even on a first visit. Otherwise returning visitors go straight to their saved library. Clearing local libraries restores the welcome screen. The worker checks the user's snapshot in IndexedDB. **Sync** forces a fresh import. Otherwise the worker fetches stars only when opening a missing or expired library.
+[main.jsx](main.jsx) starts the worker and renders the repository list. [Explore.jsx](Explore.jsx) and [Trends.jsx](Trends.jsx) render the visualizations. The UI sends the worker a username or a request containing the query, filters, selection, sort and view. The worker returns matching repositories, counts and any data the view needs.
+
+| File in [engine/](engine/) | Responsibility |
+| --- | --- |
+| [config.js](engine/config.js) | Shared defaults, model identity, search weights, clustering parameters and UI text. |
+| [library.js](engine/library.js) | Resolve shared and remembered usernames, load or refresh a snapshot, and decide when to start indexing. |
+| [worker.js](engine/worker.js) | Own the IndexedDB connection and in-memory indexes. Coordinate imports, ranking, views, progress and exports. Ignore superseded queries. |
+| [github.js](engine/github.js) | Validate usernames, page through public stars, exclude private and disabled repos, and deduplicate by ID. |
+| [search.js](engine/search.js) | Build embedding text and the MiniSearch index. Rank matches and calculate filter counts before pagination. |
+| [model.js](engine/model.js) | Check vector compatibility and lazily load MiniLM to embed repos, queries and label candidates. |
+| [runtime.js](engine/runtime.js) | Resolve the bundled ONNX Runtime JavaScript and WebAssembly URLs relative to the deployment. |
+| [explore.js](engine/explore.js) | Combine clusters and labels, summarize memberships, project Galaxy coordinates, build the last-push heatmap, rank graph neighbors and find overlapping pairs. |
+| [communities.js](engine/communities.js) | Compute cosine similarities and centroids, build mutual links, run both Leiden passes and remove weak matches. |
+| [topics.js](engine/topics.js) | Extract supported phrases from metadata and rank them to name each cluster. |
+| [galaxy.js](engine/galaxy.js) | Fit the map to a region or cluster and preserve the earlier selection when switching among chart options. |
+| [trends.js](engine/trends.js) | Group cluster centroids into broad topics and compute the streamgraph, activity changes, lifecycles and year-starred heatmap. |
+| [snapshot.js](engine/snapshot.js) | Serialize both stores as downloadable JSON, converting typed vectors to arrays. |
+| [library.test.js](engine/library.test.js) | Check shared links, refresh rules, storage failures and deferred indexing. |
+| [search.test.js](engine/search.test.js) | Check anonymous imports, vector reuse, search modes, filters and counts. |
+| [explore.test.js](engine/explore.test.js) | Check cluster quality rules, labels, map positioning, selections, graph ordering, heatmaps and overlaps. |
+| [trends.test.js](engine/trends.test.js) | Check star dates, topic grouping, time windows and gaps in activity. |
+| [snapshot.test.js](engine/snapshot.test.js) | Check that exports preserve multiple libraries and typed vector values. |
+
+#### First load and subsequent requests
 
 ```mermaid
 flowchart TD
-    Open[Open library or click Sync] --> Check{Missing, older than 24 hours or forced?}
-    Check -->|Yes| Fetch[Fetch all pages of public stars]
-    Check -->|No| Cached[Read previous snapshot]
-    Fetch -->|Success| Save[Save new snapshot]
-    Fetch -->|Failed with prior snapshot| Cached
-    Fetch -->|Failed without snapshot| Error[Show import error]
-    Save --> Index[Rebuild keyword index]
-    Cached --> Index
-    Index --> Compare{For each repo, do text and vector format match?}
-    Compare -->|Yes| Reuse[Load saved vector]
-    Compare -->|No| Embed[Embed text and save vector]
-    Reuse --> Memory[In-memory vector map]
-    Embed --> Memory
+    UI["main.jsx → library.js<br/>Resolve username"] -->|No username| Welcome["Wait for user input"]
+    UI -->|Shared or remembered| Worker["worker.js → library.js<br/>Read the cached snapshot"]
+    Welcome -->|Submit| Worker
+    Worker -->|Fresh| Index["search.js<br/>Build keyword index"]
+    Worker -->|Missing, stale or Sync| API["github.js<br/>Fetch public stars"]
+    API -->|New snapshot or cached fallback| Index
+    API -->|Fetch failed and no snapshot| ErrorMsg["Show import error"]
+    Index --> Ready["worker.js → main.jsx<br/>Report library size"]
+    Ready --> Request["main.jsx → worker.js<br/>Request results"]
+    Request -->|No query vector needed or available| Match["search.js<br/>Rank and count matches"]
+    Request -->|Hybrid or Semantic query when ready| QueryVector["worker.js → model.js<br/>Reuse or embed the query"]
+    QueryVector --> Match
+    Match --> View["worker.js<br/>Prepare the selected view"]
+    View --> Render["React renders results"]
+    Render -->|Query, filter or tab change| Request
+    View -->|After first eligible response| Cache["worker.js → model.js<br/>Check cached vectors"]
+    Cache -->|Missing or stale| Embed["model.js → runtime.js<br/>Load MiniLM on demand and embed"]
+    Cache -->|Reusable| Progress["worker.js<br/>Report indexing progress"]
+    Embed --> Progress
+    Progress -->|Refresh results| Request
 ```
+
+The worker sends the first result page before starting background indexing. On mobile, indexing can wait for a query or view that needs embeddings. Visualizations load [explore.js](engine/explore.js) on demand. Graph and Overlap compare indexed matches directly. The other views share clusters from `communities.js` and labels from `topics.js`. Trends and the year-starred heatmap also load `trends.js`.
+
+### Opening a library
+
+Without a shared or saved username, the welcome screen waits for input before starting a worker or fetching avatars, stars or model files. A valid shared link takes precedence over a remembered username. Clearing local libraries restores the welcome screen.
+
+The worker checks IndexedDB first. It requests stars on **Sync** or when the snapshot is missing or older than 24 hours. If the import fails, StarLens displays the prior snapshot with a warning. Without a snapshot, it reports the import error.
 
 [The importer](engine/github.js) requests public stars from `GET /users/{username}/starred` newest first, deduplicates by repository ID and stops after a page with fewer than 100 entries. For 945 stars, that takes 10 requests. GitHub limits anonymous requests by IP.
 
@@ -162,6 +203,7 @@ flowchart TD
 | --- | --- |
 | Full owner/repo name, description, primary language, topics | Keyword index |
 | Repository ID | Deduplication and vector lookup |
+| Star date | Trends and the year-starred heatmap |
 | Last push, archived, fork | Activity and status filters |
 | Star count, avatar URL | Popularity sorting and display |
 
@@ -207,7 +249,7 @@ The worker caches repository vectors in [IndexedDB](#inside-starlensdb) and reus
 
 #### Finding communities with Leiden
 
-[The clustering code](engine/communities.js) compares every pair of indexed repositories. Because vectors have unit length, their dot product equals cosine similarity. A value near 1 means the vectors point in nearly the same direction. A score of 0.70 is a similarity measure, not a 70% probability of belonging to a group.
+[The clustering code](engine/communities.js) compares every pair of indexed repositories. Because vectors have unit length, their dot product equals cosine similarity. A value near 1 means the vectors point in nearly the same direction. A score of 0.70 measures similarity. It does not predict the probability of group membership.
 
 1. Keep up to 12 nearest neighbors per repository with cosine similarity of at least 0.40. Keep a link only when both repositories select each other. This limits the pull of broadly related projects.
 2. Weight each link by squared similarity. For example, a similarity of 0.80 gives a weight of 0.64.
@@ -278,21 +320,22 @@ flowchart TD
     Q[Query] --> Mode{Search mode}
     Mode -->|Keyword or Hybrid| K[MiniSearch keyword scores]
     Mode -->|Semantic or Hybrid| V[Embed query or reuse last vector]
-    F[Health and language filters] --> E[Eligible repositories]
+    F[Selection and last push] --> E[Candidate repositories]
+    E --> H
     E --> C[Exact cosine scan]
     V --> C
     C --> H[Apply threshold and selected ranking mode]
     K --> H
-    H --> R[Keep eligible matches and sort]
-    E --> R
-    R --> UI[Show results]
+    H --> R[Rank matches]
+    R --> Counts[Calculate counts and apply language, fork and archive filters]
+    Counts --> UI[Show results]
 ```
 
 **Keywords.** [MiniSearch](https://github.com/lucaong/minisearch/) builds an inverted index from terms to repositories. It uses BM25+ with prefix matching and OR across terms. For example, `postgr` can match `postgresql`. Names get a 3× boost and topics 2×. Description and language keep their default weight. Each hit's score is divided by the highest keyword score across the whole library, before filters.
 
 **Semantic matching.** The same encoder embeds repositories and queries. Changing only a filter reuses the last query vector. Because both vectors have unit length, their dot product equals cosine similarity. [The search engine](engine/search.js) compares the query directly with every eligible indexed vector. This is an exact scan, with no approximate nearest-neighbor index. Even 945 vectors require only 362,880 component products.
 
-**Hybrid ranking.** With Semantic on, a repository qualifies if it matches a keyword or its cosine similarity reaches **0.25**. Higher similarity means closer vectors. The cutoff is a tunable heuristic. A match with a vector receives this score:
+**Hybrid ranking.** In Hybrid mode, a repository qualifies if it matches a keyword or its cosine similarity reaches the threshold, **0.25** by default. Higher similarity means closer vectors. When both the repository and the query have embeddings, the worker computes the score as follows.
 
 ```text
 score = cosine_similarity + 0.45 × normalized_keyword_score
@@ -321,15 +364,18 @@ Click **Sync** to see the change immediately, or reopen the library once its sna
 flowchart LR
   A[Library] --> B[Query, filters and selected IDs]
   B --> C[Ranked search results]
-  B --> D[Heatmap]
+  B --> D[Last-push heatmap]
   B --> E[Graph and overlap]
   A --> F[Local embeddings]
   F --> E
   F --> G[Reciprocal neighbors and Leiden]
   G --> D
   G --> H[Visible points and groups]
+  G --> T[Broad topics]
+  T --> J[Trends and year-starred heatmap]
+  B --> J
   B --> H
-  D & E & H -->|Select IDs| B
+  D & E & H & J -->|Select IDs| B
 ```
 
 See [How embeddings and clustering work](#how-embeddings-and-clustering-work) for the shared groups, labels and centroid scores.
@@ -349,6 +395,7 @@ Edit [engine/config.js](engine/config.js) and rebuild to change the defaults. Bo
 | `exploration.communityNeighbors`, `exploration.communityEdge` | Up to 12 mutual neighbors with similarity of at least 0.40 |
 | `exploration.resolution`, `exploration.minClusterSize`, `exploration.maxClusterSize` | Leiden starts at 1.15 and retains first-pass groups of 3 to 30 members |
 | `exploration.secondaryClustering` | Enabled by default for unassigned repos. Overrides `minClusterSize`, `communityEdge` and `strongLink` |
+| `trends` | Topic cap, date ranges, intervals, comparison windows and activity thresholds |
 | `project` | Website, source repository and license links |
 | `model.revision`, `model.name` | Pinned Hugging Face revision and MiniLM encoder. Update both together. Edit `model.name` and leave `legacyModel` intact for old cache entries |
 | `ranking.fields`, `ranking.boost`, `ranking.prefix` | Searchable fields, keyword weights and prefix behavior |
@@ -356,7 +403,7 @@ Edit [engine/config.js](engine/config.js) and rebuild to change the defaults. Bo
 | `ranking.keywordWeight` | Raise 0.45 to favor literal terms in hybrid ranking |
 | `defaults`, `ui`, `colors`, `labels`, `messages` | Initial filters, page size, timing, activity presets, colors and interface text |
 
-Changing ranking weights reuses saved embeddings. Changing the model name, revision, task, quantization, pooling or normalization invalidates incompatible vectors. Keep normalization enabled for cosine scoring. Older records without a format tag are treated as the original MiniLM configuration.
+Changing ranking weights reuses saved embeddings. Changing the model name, revision, task, quantization, pooling or normalization invalidates incompatible vectors. Keep normalization enabled for cosine scoring. The original untagged vectors predate revision pinning. Their legacy format differs from the current one, so the worker regenerates them on demand.
 
 ## Deployment
 

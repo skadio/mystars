@@ -13,18 +13,16 @@ async function load() {
   });
 }
 export async function embed(text) {
-  extractor ??= load();
-  const output = await (
-    await extractor
-  )(text, { pooling: model.pooling, normalize: model.normalize });
-  return output.data;
+  const run = await (extractor ??= load());
+  const { data } = await run(text, {
+    pooling: model.pooling,
+    normalize: model.normalize,
+  });
+  return data;
 }
 
 export async function embedLabels(batch) {
-  extractor ??= load();
-  const { data } = await (
-    await extractor
-  )(batch, { pooling: model.pooling, normalize: model.normalize });
+  const data = await embed(batch);
   const size = data.length / batch.length;
   return batch.map((_, i) => data.slice(i * size, (i + 1) * size));
 }

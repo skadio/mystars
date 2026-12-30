@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   atlas,
+  clusterView,
   semanticLabels,
   heatmap,
   neighborhood,
@@ -441,4 +442,38 @@ test("graph selection pins the live center and ranks neighbors after recentering
     [1, 3, 2, 0],
   );
   assert.equal(order(1, "center")[0].centerScore, undefined);
+});
+
+test("cluster views share filtered memberships and preserve full-library scores", () => {
+  const points = [
+    { id: 0, group: -1, topic: "Unassigned", similarity: null },
+    {
+      id: 1,
+      group: 7,
+      topic: "Solvers",
+      similarity: 0.9,
+      representative: "user/repo1",
+      coverage: 0.75,
+    },
+    { id: 2, group: 7, topic: "Solvers", similarity: 0.8 },
+  ];
+  // The third indexed repo is filtered out. The fourth has no vector yet.
+  const rows = [docs[0], docs[1], docs[3]];
+  const galaxy = clusterView(rows, points, "Galaxy");
+  const cards = clusterView(rows, points, "Clusters");
+  const { heat } = clusterView(rows, points, "Heatmap");
+  assert.deepEqual(galaxy.points, points.slice(0, 2));
+  assert.deepEqual(galaxy.groups, cards.groups);
+  assert.deepEqual(
+    cards.groups.map((g) => g.id),
+    [7, -1],
+  );
+  const group = cards.groups[0];
+  assert.deepEqual(group.ids, [1]);
+  assert.deepEqual(group.scores, { 1: 0.9 });
+  assert.equal(group.coverage, 0.75);
+  assert.equal(group.representative, "user/repo1");
+  assert.deepEqual(heat.lines.find((r) => r.id === 7).cluster, group);
+  assert.deepEqual(heat.lines.find((r) => r.id === -2).cells.flat(), [3]);
+  assert.equal(heat.lines.at(-1).cluster, undefined);
 });

@@ -1,32 +1,32 @@
 # Working on StarLens
 
-These conventions apply to the entire repository.
+## Architecture
 
-## Boundaries
+- Keep rendering and interaction state in `main.jsx`, `Explore.jsx` and `Trends.jsx`, with styles in their CSS files. See [Engine Structure](README.md#engine-structure) for module responsibilities.
+- Send plain messages to `engine/worker.js`. Keep imports from GitHub, IndexedDB access, inference, scoring and visualization calculations in the engine. Terminate the old worker on account changes and discard stale results.
+- Preserve static hosting under a subpath. Use relative assets, keep Transformers.js and ONNX Runtime Web versions compatible and retain the worker import check in `vite.config.js`. A lazy chunk that imports the worker entry can reset its library.
+- Put tunable defaults in `engine/config.js`. Keep GitHub access public, anonymous and read-only. Keep search text and vectors local. A shared `?username=` link must leave the remembered account unchanged.
 
-- Keep rendering and input state in main.jsx and Explore.jsx and styling in style.css and explore.css. Send plain messages to the worker. Keep network, storage, model inference, filtering and scoring out of React.
-- Keep Leiden in engine/communities.js and phrase ranking in engine/topics.js. Keep projections, pair comparisons and heatmap aggregation in engine/explore.js. Apply shared filters and selections before limiting results for display.
-- engine/worker.js owns the library lifecycle, Dexie tables and progress messages. Terminate the old worker on account changes. Discard stale query responses.
-- Keep engine/search.js deterministic for fixed inputs and time. Test date boundaries with an explicit UTC date. Apply health and language filters before ranking.
-- Keep GitHub access anonymous and public only. Never add credentials to the client. Preserve cached data on failed sync.
-- If the model or embedding format changes, version the vector cache so incompatible vectors cannot mix. Preserve keyword fallback in Hybrid. Semantic must never substitute keyword matches. Keep Transformers.js and its matching ONNX WebAssembly assets in the locked build.
-- Support static hosting under a subpath. Avoid root-relative asset paths, remote search services and server-only routes.
+## Data and indexing
 
-## Interaction and storage
+- Dexie schema v1 in `starlensdb` keys `libraries` by username and `minilm` by numeric repo ID. The remembered username uses `starlensdb.user` in localStorage. Plan a versioned migration for key or index changes. Leave legacy databases untouched.
+- Preserve cached results after a failed Sync and in-memory results after a failed write. Exclude disabled repositories even from older snapshots. Export both stores for all users in one read-only transaction. Exclude queries and browser settings.
+- Return repository rows before embedding. Preserve deferred indexing on narrow screens and coarse pointers. Reuse vectors only when input text and encoder format match. Keep `legacyModel` fixed and update `vectorFormat` if the encoder changes. Hybrid can fall back to keywords. Semantic requires a vector match.
 
-- Search, Galaxy, Clusters, Graph, Heatmap, Overlap and Trends share the header query, sort, filtered count, selection history and collapsible filters. Keep search settings anchored to the header. Keep the project links, model description and privacy notice consistent with engine/config.js.
-- Archived and Forks each use independent All, Hide and Only radio groups. Reset restores All. Exclude disabled repos from imports, cached results and counts.
-- Keep Find similar and Open graph beside each other. In Graph, clicking a row centers its indexed repo. Preserve the title link and nested button behavior. Keep stars read-only.
-- Galaxy, Clusters and Heatmap share stable group IDs. Run seeded Leiden on reciprocal neighbors in the original embedding space. Keep weak matches unassigned. Rank supported phrases with MiniLM and keep centroid sorting scoped to selected groups. Split oversized groups using exploration.maxClusterSize (30). Test duplicate vectors. Exclude generic languages and frameworks from labels. Keep cluster / last push and broad topic / year starred heatmaps separate. Aggregate whole clusters in engine/trends.js before filtering. Use starredAt for history and keep it out of embeddings. Test with injected timestamps and mocked requests only.
-- Dexie version 1 in starlensdb stores libraries by user and minilm by numeric repo ID. Keep the remembered username in starlensdb.user. Leave legacy databases untouched. Plan a versioned migration before changing keys or indexes.
-- Export both stores in one read-only transaction. Keep JSON generation in engine/snapshot.js and download handling in the UI. Test typed vectors and multiple accounts. Never export queries or browser settings. Explain the scope of exports and clearing in README.md.
+## Linked views
+
+- Apply the query, filters and selection before pagination. Count each sidebar option with the other filters applied. Show health counts beside **Only**. Keep selected languages accessible at zero matches.
+- Keep sibling choices available when selecting a cluster, time period or heatmap cell. A second click clears that choice. **Back** undoes one selection. **Clear All Selections** appears for nested selections. Switching tabs closes **Find similar**.
+- In Graph, a neighbor or indexed repo row recenters. Clicking the center toggles selection of the entire visible graph. Pin the selected center first and default to **Center similarity**. Keep links and buttons independent of row clicks.
+- Compute seeded Leiden communities on reciprocal neighbors in embedding space. Split oversized groups, run the second pass only on outliers and keep weak matches unassigned. Rank supported phrases with MiniLM. Keep centroid sorting scoped to selected clusters. Use UMAP for Galaxy coordinates.
+- Build broad topics from whole clusters before filtering. Keep the two heatmap axes distinct. Cluster activity uses `pushed`. Trends and the yearly heatmap use `starredAt` in UTC. Exclude missing dates from history and keep timestamps out of embeddings.
 
 ## Change checklist
 
-1. Use Node 24 and the pnpm version in package.json. Install with `pnpm install --frozen-lockfile`. Commit pnpm-lock.yaml with dependency changes.
-2. Add focused Node tests alongside the engine. Mock paginated requests and use small fixed vectors. Unit tests must run without network access or model downloads.
+1. Use Node 24 and the pnpm version in `package.json`. Install with `pnpm install --frozen-lockfile`. Commit lockfile changes with dependency updates.
+2. Add focused tests beside engine modules. Use mocked pages, fixed UTC dates and small vectors, including duplicates. Tests run offline without model downloads.
 3. Format changed source files with `pnpm exec prettier --write <files>`. Run `pnpm test` and `pnpm build`.
-4. For UI or worker changes, run `pnpm exec vite preview --base=/starlens/`. Check username switching, filters, a query during indexing and cached reload. Verify narrow screens for layout changes.
-5. Update README.md for user-visible changes. Keep generated dist/, node_modules/, local settings and secrets out of commits.
+4. For UI or worker changes, preview with `pnpm exec vite preview --base=/starlens/`. Use fixtures or cached data to check account switching, cached reload, searches during indexing and selections across tabs. Check narrow layouts and independent scrolling.
+5. Update `README.md` for user-visible changes. Exclude generated files, local data and secrets from commits.
 
 Pull requests build without deploying. Keep Pages write and OIDC permissions scoped to the main-branch deploy job. Pin external actions to full commit SHAs with a release comment.

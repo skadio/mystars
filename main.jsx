@@ -739,10 +739,10 @@ function App() {
               "Search",
               "Galaxy",
               "Clusters",
+              "Trends",
               "Graph",
               "Heatmap",
               "Overlap",
-              "Trends",
             ].map((name) => (
               <button
                 key={name}

@@ -627,14 +627,13 @@ export function Explore({
   else if (view === "Clusters" && visual.groups?.length)
     content = (
       <>
-        <small>
-          {visual.semantic
-            ? "Labels use meaning, coverage and distinctiveness."
-            : visual.semantic === false
+        {!visual.semantic && (
+          <small>
+            {visual.semantic === false
               ? "Model unavailable. Labels use coverage and distinctiveness."
-              : "Indexing in progress. Clusters may change."}{" "}
-          Select a cluster to filter the list below. Select it again to clear.
-        </small>
+              : "Indexing in progress. Clusters may change."}
+          </small>
+        )}
         <Groups
           groups={visual.groups}
           active={f.selection?.legend?.groupId}

@@ -1,6 +1,15 @@
 import { Trends, DateNotice } from "./Trends";
 import React, { useRef, useState } from "react";
-import { Scan, Move, Plus, Minus, Maximize2, ArrowLeft, X } from "lucide-react";
+import {
+  Scan,
+  Move,
+  Plus,
+  Minus,
+  Maximize2,
+  ArrowUpRight,
+  ArrowLeft,
+  X,
+} from "lucide-react";
 import { exploration as cfg, github } from "./engine/config";
 import {
   fitCluster,
@@ -374,8 +383,11 @@ function Heatmap({ heat, pick, active, years }) {
   );
 }
 
-function Graph({ graph: g, focus, pick }) {
+function Graph({ graph: g, focus, pickGraph, selected }) {
   const { nodes, edges, center } = g;
+  const action = selected
+    ? "Show all matching repositories"
+    : "Show only this center and its neighbors";
   const coords = nodes.map((_, i) => {
     const a = (i * Math.PI * 2) / nodes.length - Math.PI / 2;
     return { x: 390 + 258 * Math.cos(a), y: 210 + 155 * Math.sin(a) };
@@ -383,87 +395,93 @@ function Graph({ graph: g, focus, pick }) {
   return (
     <>
       <div className="chartBar">
-        <strong>{center.name}</strong>
-        <button
-          disabled={!nodes.length}
-          onClick={() =>
-            pick(
-              "Neighbors of " + center.name,
-              nodes.map((n) => n.id),
-            )
-          }
+        <a
+          className="graphLink"
+          href={github.web + "/" + center.name}
+          target="_blank"
+          rel="noreferrer"
         >
-          Select neighbors
-        </button>
+          {center.name}
+          <ArrowUpRight size={16} />
+        </a>
+        {nodes.length > 0 && (
+          <button onClick={() => pickGraph(g, false)}>
+            Select neighbors ({nodes[0].name})
+          </button>
+        )}
+      </div>
+      <div className="graphScroll">
+        <svg
+          className="network"
+          viewBox="0 0 780 420"
+          aria-label="Repository similarity graph"
+        >
+          {edges.map(({ i, j, score }) => (
+            <line
+              key={i + "-" + j}
+              x1={coords[i].x}
+              y1={coords[i].y}
+              x2={coords[j].x}
+              y2={coords[j].y}
+              stroke="#67ded882"
+              strokeDasharray="4 6"
+            >
+              <title>{score.toFixed(3)}</title>
+            </line>
+          ))}
+          {coords.map(({ x, y }, i) => (
+            <line
+              key={i}
+              x1="390"
+              y1="210"
+              x2={x}
+              y2={y}
+              stroke="#ad94ff"
+              strokeOpacity={0.35 + nodes[i].score * 0.55}
+              strokeWidth={Math.max(1, nodes[i].score * 4)}
+            />
+          ))}
+          <g
+            transform="translate(390 210)"
+            className="graphCenter"
+            aria-label={action}
+            aria-pressed={selected}
+            {...activate(() => pickGraph(g, true))}
+          >
+            <title>{action}</title>
+            <rect
+              x="-92"
+              y="-22"
+              width="184"
+              height="44"
+              rx="22"
+              fill="#b79cff"
+            />
+            <text y="5" fill="#160f2b">
+              {short(repoName(center))}
+            </text>
+          </g>
+          {nodes.map((n, i) => (
+            <g
+              key={n.id}
+              transform={`translate(${coords[i].x} ${coords[i].y})`}
+              {...activate(() => focus(n.id))}
+            >
+              <title>{n.name}</title>
+              <rect x="-84" y="-26" width="168" height="52" rx="12" />
+              <text y="-3">{short(repoName(n), 17)}</text>
+              <text y="15" fill="#70dfcf">
+                {n.score.toFixed(3)}
+              </text>
+            </g>
+          ))}
+        </svg>
       </div>
       {nodes.length ? (
-        <>
-          <div className="graphScroll">
-            <svg
-              className="network"
-              viewBox="0 0 780 420"
-              aria-label="Repository similarity graph"
-            >
-              {edges.map(({ i, j, score }) => (
-                <line
-                  key={i + "-" + j}
-                  x1={coords[i].x}
-                  y1={coords[i].y}
-                  x2={coords[j].x}
-                  y2={coords[j].y}
-                  stroke="#67ded882"
-                  strokeDasharray="4 6"
-                >
-                  <title>{score.toFixed(3)}</title>
-                </line>
-              ))}
-              {coords.map(({ x, y }, i) => (
-                <line
-                  key={i}
-                  x1="390"
-                  y1="210"
-                  x2={x}
-                  y2={y}
-                  stroke="#ad94ff"
-                  strokeOpacity={0.35 + nodes[i].score * 0.55}
-                  strokeWidth={Math.max(1, nodes[i].score * 4)}
-                />
-              ))}
-              <g transform="translate(390 210)">
-                <rect
-                  x="-92"
-                  y="-22"
-                  width="184"
-                  height="44"
-                  rx="22"
-                  fill="#b79cff"
-                />
-                <text y="5" fill="#160f2b">
-                  {short(repoName(center))}
-                </text>
-              </g>
-              {nodes.map((n, i) => (
-                <g
-                  key={n.id}
-                  transform={`translate(${coords[i].x} ${coords[i].y})`}
-                  {...activate(() => focus(n.id))}
-                >
-                  <title>{n.name}</title>
-                  <rect x="-84" y="-26" width="168" height="52" rx="12" />
-                  <text y="-3">{short(repoName(n), 17)}</text>
-                  <text y="15" fill="#70dfcf">
-                    {n.score.toFixed(3)}
-                  </text>
-                </g>
-              ))}
-            </svg>
-          </div>
-          <small>
-            Select a node to recenter. Solid edges show cosine similarity to the
-            center. Dashed edges connect neighbors scoring at least {cfg.edge}{" "}
-            with each other.
-          </small>
-        </>
+        <small>
+          Click the center to toggle the graph filter or a neighbor to recenter.
+          Dashed edges connect neighbors scoring at least {cfg.edge}.
+        </small>
       ) : (
         <p>No other indexed repositories in this selection.</p>
       )}
@@ -553,6 +571,7 @@ export function Explore({
   f,
   set,
   pick,
+  pickGraph,
   camera,
   setCamera,
   count,
@@ -644,7 +663,14 @@ export function Explore({
       </>
     );
   else if (view === "Graph" && visual.graph)
-    content = <Graph graph={visual.graph} focus={focus} pick={pick} />;
+    content = (
+      <Graph
+        graph={visual.graph}
+        focus={focus}
+        pickGraph={pickGraph}
+        selected={!!f.selection?.graphScope}
+      />
+    );
   else if (
     (view === "Overlap" && visual.overlaps) ||
     (view === "Similar" && visual.graph)

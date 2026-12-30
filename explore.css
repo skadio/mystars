@@ -268,11 +268,28 @@ article > div {
   fill: white;
   cursor: pointer;
 }
-.network g[role="button"] rect {
+.network g[role="button"]:not(.graphCenter) rect {
   fill: #232336;
   stroke: #6a5e92;
 }
-.network g[role="button"]:is(:hover, :focus) rect {
+.graphLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.graphLink svg {
+  flex: none;
+}
+.network .graphCenter[aria-pressed="true"] rect {
+  fill: #70dfcf;
+}
+.network .graphCenter:is(:hover, :focus, [aria-pressed="true"]) rect {
+  stroke: white;
+  stroke-width: 2;
+}
+.network g[role="button"]:not(.graphCenter):is(:hover, :focus) rect {
   fill: #463374;
   stroke: #bc9cff;
 }

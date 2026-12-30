@@ -386,6 +386,25 @@ function App() {
     showSimilar(false);
     if (["Overlap", "Similar"].includes(view)) show("Search");
   }
+  function pickGraph({ center, nodes }, includeCenter) {
+    if (includeCenter && f.selection?.graphScope)
+      return restore(history.length - 1, true);
+    const next = includeCenter ? center : nodes[0];
+    if (!next) return;
+    const { selection, sort, focus } = f;
+    const ids = nodes.map((n) => n.id);
+    if (includeCenter) ids.unshift(center.id);
+    remember([...history, { selection, sort, focus, tab, similar, camera }]);
+    set({
+      selection: {
+        name: (includeCenter ? "Graph of " : "Neighbors of ") + center.name,
+        ids,
+        graphScope: includeCenter,
+      },
+      sort: sort === "centroid" ? "auto" : sort,
+      focus: next.id,
+    });
+  }
   function related(id, graph = false) {
     update((prev) => ({ ...prev, focus: id }));
     showSimilar(!graph);
@@ -801,7 +820,7 @@ function App() {
           )}
           {view && state.items && (
             <Explore
-              {...{ view, f, set, pick, camera, setCamera }}
+              {...{ view, f, set, pick, pickGraph, camera, setCamera }}
               change={show}
               count={state.count}
               indexed={state.indexed}

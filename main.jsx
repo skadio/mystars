@@ -130,7 +130,7 @@ function Repo({ showDate, r, related, indexed, graph, center }) {
     </article>
   );
 }
-function Filters({ f, set, languages }) {
+function Filters({ f, set, languages, health }) {
   const [more, expand] = useState(false);
   function check(key, value) {
     const list = f[key],
@@ -182,7 +182,9 @@ function Filters({ f, set, languages }) {
                     checked={f[key] === value}
                     onChange={() => set({ [key]: value })}
                   />
-                  <span>{text}</span>
+                  <span>
+                    {text} <b>{health?.[key][value] ?? "–"}</b>
+                  </span>
                 </label>
               ))}
             </div>
@@ -442,6 +444,29 @@ function App() {
       document.removeEventListener("pointerdown", close);
     };
   }, [advanced]);
+  useEffect(() => {
+    function pageResults(e) {
+      if (e.key !== "PageUp" && e.key !== "PageDown") return;
+      const pane = resultsPane.current;
+      if (
+        !pane ||
+        e.defaultPrevented ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.shiftKey ||
+        e.target.isContentEditable ||
+        e.target.closest(
+          "dialog, select, textarea, input[type=range], input[type=number], aside:focus",
+        )
+      )
+        return;
+      e.preventDefault();
+      pane.scrollBy(0, pane.clientHeight * (e.key === "PageDown" ? 0.9 : -0.9));
+    }
+    document.addEventListener("keydown", pageResults);
+    return () => document.removeEventListener("keydown", pageResults);
+  }, []);
   // Keep the sidebar position and preserve the current page on Load more.
   useEffect(() => {
     resultsPane.current?.scrollTo(0, 0);
@@ -691,7 +716,12 @@ function App() {
       </dialog>
       <main className={filtersOpen ? "open" : "wide"}>
         {filtersOpen && (
-          <Filters f={f} set={set} languages={state.languages || []} />
+          <Filters
+            health={state.health}
+            f={f}
+            set={set}
+            languages={state.languages || []}
+          />
         )}
         <div className="topTabs">
           <button

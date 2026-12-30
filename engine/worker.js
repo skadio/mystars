@@ -4,7 +4,7 @@ import { snapshot } from "./snapshot.js";
 import { storage, ui, messages } from "./config.js";
 import Dexie from "dexie";
 import { stars } from "./github";
-import { index, results, resultsWithLanguages, searchable } from "./search";
+import { index, results, resultsWithCounts, searchable } from "./search";
 import { embed, embedLabels, reusable, vectorFormat } from "./model";
 const db = new Dexie(storage.database);
 db.version(1).stores({ libraries: "user", minilm: "id" });
@@ -219,7 +219,7 @@ onmessage = async ({ data }) => {
       }
     }
     if (current !== revision) return;
-    const { items, languages } = resultsWithLanguages(
+    const { items, languages, health } = resultsWithCounts(
       rows,
       search,
       data,
@@ -245,6 +245,7 @@ onmessage = async ({ data }) => {
         })),
         count: items.length,
         languages,
+        health,
         indexedIds: items
           .slice(0, data.limit)
           .filter((r) => vectors.has(r.id))

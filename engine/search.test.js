@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { stars, validUser } from "./github.js";
-import { index, results, resultsWithLanguages, cutoff } from "./search.js";
+import { index, results, resultsWithCounts, cutoff } from "./search.js";
 import { ranking, model, github, legacyModel } from "./config.js";
 import { vectorFormat, reusable } from "./model.js";
 const rows = ["ocr", "old", "archived", "fork"].map((name, id) => ({
@@ -189,7 +189,7 @@ test("language counts follow search, health and selection before pagination", ()
   const lookup = index(data);
   const options = { ...filters, languages: ["Go"], limit: 1 };
   const run = (patch) =>
-    resultsWithLanguages(data, lookup, { ...options, ...patch });
+    resultsWithCounts(data, lookup, { ...options, ...patch });
   assert.deepEqual(run({}).languages, [
     ["Rust", 2],
     ["Go", 1],
@@ -197,6 +197,10 @@ test("language counts follow search, health and selection before pagination", ()
   assert.deepEqual(run({}).items, [rows[0]]);
   assert.deepEqual(run({ selection: { ids: [4] } }), {
     items: [],
+    health: {
+      archived: { all: 0, hide: 0, only: 0 },
+      fork: { all: 0, hide: 0, only: 0 },
+    },
     languages: [
       ["Rust", 1],
       ["Go", 0],
@@ -208,4 +212,31 @@ test("language counts follow search, health and selection before pagination", ()
     run({ languages: ["Go", "Rust"] }).items,
     data.filter((r) => r.name === "ocr"),
   );
+});
+
+test("each health count predicts the corresponding filtered result size", () => {
+  const data = [
+    ...rows,
+    { ...rows[0], id: 4, archived: true, fork: true },
+    { ...rows[0], id: 5, language: "Rust" },
+  ];
+  const lookup = index(data);
+  for (const archived of ["all", "hide", "only"])
+    for (const fork of ["all", "hide", "only"]) {
+      const options = {
+        ...filters,
+        archived,
+        fork,
+        languages: ["Go"],
+        limit: 1,
+      };
+      const { health, items } = resultsWithCounts(data, lookup, options);
+      assert.deepEqual(items, results(data, lookup, options));
+      for (const key of ["archived", "fork"])
+        for (const mode of ["all", "hide", "only"])
+          assert.equal(
+            health[key][mode],
+            results(data, lookup, { ...options, [key]: mode }).length,
+          );
+    }
 });

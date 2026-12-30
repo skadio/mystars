@@ -90,29 +90,34 @@ export function results(rows, search, filters, vectors, queryVector) {
   return matches;
 }
 
-export function resultsWithLanguages(
-  rows,
-  search,
-  filters,
-  vectors,
-  queryVector,
-) {
-  // Count before applying the multi-select so other languages remain discoverable.
+export function resultsWithCounts(rows, search, filters, vectors, queryVector) {
+  // Each facet counts matches with the other filters applied, excluding itself.
   const matches = results(
     rows,
     search,
-    { ...filters, languages: [] },
+    { ...filters, languages: [], archived: "all", fork: "all" },
     vectors,
     queryVector,
   );
   const counts = new Map(filters.languages.map((name) => [name, 0]));
-  for (const { language } of matches)
-    counts.set(language, (counts.get(language) || 0) + 1);
+  const archived = { all: 0, hide: 0, only: 0 };
+  const fork = { all: 0, hide: 0, only: 0 };
+  function tally(group, flag) {
+    group.all++;
+    group[flag ? "only" : "hide"]++;
+  }
+  const items = matches.filter((r) => {
+    const a = statusMatches(filters.archived, r.archived);
+    const f = statusMatches(filters.fork, r.fork);
+    const l =
+      !filters.languages.length || filters.languages.includes(r.language);
+    if (l && f) tally(archived, r.archived);
+    if (l && a) tally(fork, r.fork);
+    if (a && f) counts.set(r.language, (counts.get(r.language) || 0) + 1);
+    return a && f && l;
+  });
   const languages = [...counts].sort(
     (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
   );
-  const items = filters.languages.length
-    ? matches.filter((r) => filters.languages.includes(r.language))
-    : matches;
-  return { items, languages };
+  return { items, languages, health: { archived, fork } };
 }

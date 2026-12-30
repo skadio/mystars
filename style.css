@@ -637,11 +637,24 @@ dialog::backdrop {
   cursor: pointer;
 }
 .segments span {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  column-gap: 3px;
+  line-height: 1.15;
   width: 100%;
   border-radius: 99px;
   text-align: center;
-  padding: 4px 0;
-  font-size: 0.85rem;
+  padding: 5px 0;
+  font-size: 0.8rem;
+}
+.segments b {
+  font-size: 0.7rem;
+  font-weight: 500;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: #bfb5de;
 }
 .segments label:hover span {
   background: #282933;

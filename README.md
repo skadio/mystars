@@ -63,7 +63,9 @@ The worker builds this grouping across the indexed library before applying searc
 - **Interest Lifecycle** shows first and latest stars, distinct active months and the busiest month within the range. Select a period to see the repositories behind it.
 - **Heatmap → Trend / year starred** shows the full dated history. Select a topic, calendar year or cell to filter the list. Select it again to clear it. Switch to **Cluster / last push** to explore maintenance activity.
 
-Language counts reflect the query, sidebar health filters and current selection across all matching repositories. Checking a language narrows the results while leaving counts for other languages visible so you can combine them.
+**Page Up** and **Page Down** scroll the repository list. Focus the sidebar itself to page through filters.
+
+**Archived** and **Forks** show the number of results each option would return with the other filters unchanged. Language counts reflect the query, sidebar health filters and current selection across all matching repositories. Checking a language narrows the results while leaving counts for other languages visible so you can combine them.
 
 ## Advanced search
 

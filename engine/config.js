@@ -113,7 +113,7 @@ export const exploration = {
     [12, "6–12 mo"],
     [24, "1–2 yr"],
     [60, "2–5 yr"],
-    [0, "5+ yr / unknown"],
+    [0, "5+ yr"],
   ],
   palette: [
     "#b798ff",

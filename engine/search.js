@@ -89,3 +89,30 @@ export function results(rows, search, filters, vectors, queryVector) {
     matches.sort((a, b) => scores.get(b.id) - scores.get(a.id));
   return matches;
 }
+
+export function resultsWithLanguages(
+  rows,
+  search,
+  filters,
+  vectors,
+  queryVector,
+) {
+  // Count before applying the multi-select so other languages remain discoverable.
+  const matches = results(
+    rows,
+    search,
+    { ...filters, languages: [] },
+    vectors,
+    queryVector,
+  );
+  const counts = new Map(filters.languages.map((name) => [name, 0]));
+  for (const { language } of matches)
+    counts.set(language, (counts.get(language) || 0) + 1);
+  const languages = [...counts].sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+  );
+  const items = filters.languages.length
+    ? matches.filter((r) => filters.languages.includes(r.language))
+    : matches;
+  return { items, languages };
+}

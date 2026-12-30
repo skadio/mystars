@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { stars, validUser } from "./github.js";
-import { index, results, cutoff } from "./search.js";
+import { index, results, resultsWithLanguages, cutoff } from "./search.js";
 import { ranking, model, github, legacyModel } from "./config.js";
 import { vectorFormat, reusable } from "./model.js";
 const rows = ["ocr", "old", "archived", "fork"].map((name, id) => ({
@@ -178,4 +178,34 @@ test("only archived and only forks can be combined", () => {
   assert.deepEqual(ids("all", "only"), [3, 7]);
   assert.deepEqual(ids("only", "only"), [7]);
   assert.deepEqual(ids("hide", "only"), [3]);
+});
+
+test("language counts follow search, health and selection before pagination", () => {
+  const data = [
+    ...rows,
+    { ...rows[0], id: 4, language: "Rust" },
+    { ...rows[0], id: 5, language: "Rust" },
+  ];
+  const lookup = index(data);
+  const options = { ...filters, languages: ["Go"], limit: 1 };
+  const run = (patch) =>
+    resultsWithLanguages(data, lookup, { ...options, ...patch });
+  assert.deepEqual(run({}).languages, [
+    ["Rust", 2],
+    ["Go", 1],
+  ]);
+  assert.deepEqual(run({}).items, [rows[0]]);
+  assert.deepEqual(run({ selection: { ids: [4] } }), {
+    items: [],
+    languages: [
+      ["Rust", 1],
+      ["Go", 0],
+    ],
+  });
+  assert.deepEqual(run({ query: "old", months: 0 }).languages, [["Go", 1]]);
+  assert.deepEqual(run({ query: "missing" }).languages, [["Go", 0]]);
+  assert.deepEqual(
+    run({ languages: ["Go", "Rust"] }).items,
+    data.filter((r) => r.name === "ocr"),
+  );
 });

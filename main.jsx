@@ -208,7 +208,10 @@ function Filters({ f, set, languages }) {
           {labels.languages}
         </h3>
         {languages
-          .slice(0, more ? undefined : ui.languageLimit)
+          .filter(
+            ([name], i) =>
+              more || i < ui.languageLimit || f.languages.includes(name),
+          )
           .map(([name, count]) => (
             <label key={name}>
               {check("languages", name)}

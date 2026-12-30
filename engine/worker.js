@@ -4,7 +4,7 @@ import { snapshot } from "./snapshot.js";
 import { storage, ui, messages } from "./config.js";
 import Dexie from "dexie";
 import { stars } from "./github";
-import { index, results, searchable } from "./search";
+import { index, results, resultsWithLanguages, searchable } from "./search";
 import { embed, embedLabels, reusable, vectorFormat } from "./model";
 const db = new Dexie(storage.database);
 db.version(1).stores({ libraries: "user", minilm: "id" });
@@ -76,14 +76,10 @@ async function openLibrary(user, refresh) {
   temporary = !!library.temporary;
   rows = library.data.filter((r) => !r.disabled); // Older caches include disabled repos.
   search = index(rows);
-  const counts = new Map();
-  for (const r of rows)
-    counts.set(r.language, (counts.get(r.language) || 0) + 1);
   send({
     total: rows.length,
     warning: library.warning,
     temporary,
-    languages: [...counts].sort((a, b) => b[1] - a[1]),
     time: library.time,
   });
 }
@@ -223,7 +219,13 @@ onmessage = async ({ data }) => {
       }
     }
     if (current !== revision) return;
-    const items = results(rows, search, data, vectors, vector);
+    const { items, languages } = resultsWithLanguages(
+      rows,
+      search,
+      data,
+      vectors,
+      vector,
+    );
     let visual = {};
     try {
       const scope = legendFilters(data);
@@ -242,6 +244,7 @@ onmessage = async ({ data }) => {
           centroid: data.selection?.cluster?.scores[r.id],
         })),
         count: items.length,
+        languages,
         indexedIds: items
           .slice(0, data.limit)
           .filter((r) => vectors.has(r.id))

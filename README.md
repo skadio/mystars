@@ -65,7 +65,7 @@ The worker builds this grouping across the indexed library before applying searc
 
 **Page Up** and **Page Down** scroll the repository list. Focus the sidebar itself to page through filters.
 
-**Archived** and **Forks** show the number of results each option would return with the other filters unchanged. Language counts reflect the query, sidebar health filters and current selection across all matching repositories. Checking a language narrows the results while leaving counts for other languages visible so you can combine them.
+For **Archived** and **Forks**, the count beside **Only** shows how many repositories would match with the other filters unchanged. Language counts reflect the query, sidebar health filters and current selection across all matching repositories. Checking a language narrows the results while leaving counts for other languages visible so you can combine them.
 
 ## Advanced search
 

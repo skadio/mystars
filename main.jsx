@@ -183,7 +183,8 @@ function Filters({ f, set, languages, health }) {
                     onChange={() => set({ [key]: value })}
                   />
                   <span>
-                    {text} <b>{health?.[key][value] ?? "–"}</b>
+                    {text}{" "}
+                    {value === "only" && <b>{health?.[key][value] ?? "–"}</b>}
                   </span>
                 </label>
               ))}

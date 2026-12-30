@@ -224,7 +224,7 @@ h3 svg,
 small,
 .sort svg,
 footer,
-article a span {
+.repositoryName span {
   color: var(--muted);
 }
 label {
@@ -402,20 +402,21 @@ article img {
   height: 42px;
   border-radius: 10px;
 }
-article a {
+.repositoryName {
+  overflow-wrap: anywhere;
   color: #faf9ff;
   font-size: 1.14rem;
   text-decoration: none;
   font-weight: 650;
 }
-article a span {
+.repositoryName span {
   font-weight: 400;
 }
-article a:hover,
+.repositoryName:hover,
 .primary {
   color: var(--accent);
 }
-article a svg {
+.repositoryName svg {
   vertical-align: middle;
   margin-left: 7px;
   color: #9294a5;

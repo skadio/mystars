@@ -291,5 +291,6 @@ export const labels = {
   clearSearch: "Clear search",
 
   centroid: "Centroid similarity",
+  centerSimilarity: "Center similarity",
   sort: "Sort repositories",
 };

@@ -383,6 +383,22 @@ function Heatmap({ heat, pick, active, years }) {
   );
 }
 
+export function RepositoryLink({ name }) {
+  const [owner, repo] = name.split("/");
+  return (
+    <a
+      className="repositoryName"
+      href={github.web + "/" + name}
+      target="_blank"
+      rel="noreferrer"
+    >
+      <span>{owner} / </span>
+      {repo}
+      <ArrowUpRight size={16} />
+    </a>
+  );
+}
+
 function Graph({ graph: g, focus, pickGraph, selected }) {
   const { nodes, edges, center } = g;
   const action = selected
@@ -395,18 +411,10 @@ function Graph({ graph: g, focus, pickGraph, selected }) {
   return (
     <>
       <div className="chartBar">
-        <a
-          className="graphLink"
-          href={github.web + "/" + center.name}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {center.name}
-          <ArrowUpRight size={16} />
-        </a>
+        <RepositoryLink name={center.name} />
         {nodes.length > 0 && (
           <button onClick={() => pickGraph(g, false)}>
-            Select neighbors ({nodes[0].name})
+            Select neighbors ({repoName(nodes[0])})
           </button>
         )}
       </div>

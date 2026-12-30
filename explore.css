@@ -272,16 +272,6 @@ article > div {
   fill: #232336;
   stroke: #6a5e92;
 }
-.graphLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-.graphLink svg {
-  flex: none;
-}
 .network .graphCenter[aria-pressed="true"] rect {
   fill: #70dfcf;
 }

@@ -11,13 +11,12 @@ import {
   PanelLeft,
   ArrowUpDown,
   GitCommitHorizontal,
-  ArrowUpRight,
   X,
   CodeXml,
 } from "lucide-react";
 import { homeCamera, legendScope } from "./engine/galaxy.js";
 import "./style.css";
-import { Explore, Scope } from "./Explore";
+import { Explore, Scope, RepositoryLink } from "./Explore";
 
 import {
   ui,
@@ -50,7 +49,6 @@ function age(time) {
   return n + " " + unit + (n > 1 ? "s" : "") + labels.ago;
 }
 function Repo({ showDate, r, related, indexed, graph, center }) {
-  const [owner, name] = r.name.split("/");
   return (
     <article
       className={graph && indexed ? "graphRepo" : undefined}
@@ -74,11 +72,7 @@ function Repo({ showDate, r, related, indexed, graph, center }) {
         alt=""
       />
       <div>
-        <a href={github.web + "/" + r.name} target="_blank" rel="noreferrer">
-          <span>{owner} / </span>
-          {name}
-          <ArrowUpRight size={16} />
-        </a>
+        <RepositoryLink name={r.name} />
         {Object.entries(ui.health).map(
           ([key, label]) => r[key] && <em key={key}>{label}</em>,
         )}
@@ -88,6 +82,11 @@ function Repo({ showDate, r, related, indexed, graph, center }) {
             title="Cosine similarity between this repository and the full cluster’s normalized mean vector"
           >
             {labels.centroid} {r.centroid.toFixed(3)}
+          </small>
+        )}
+        {graph && r.centerScore != null && (
+          <small className="centroid">
+            {labels.centerSimilarity} {r.centerScore.toFixed(3)}
           </small>
         )}
         {r.description && <p>{r.description}</p>}
@@ -400,6 +399,7 @@ function App() {
         name: (includeCenter ? "Graph of " : "Neighbors of ") + center.name,
         ids,
         graphScope: includeCenter,
+        graphSort: "center",
       },
       sort: sort === "centroid" ? "auto" : sort,
       focus: next.id,
@@ -596,6 +596,7 @@ function App() {
     dialog.current?.close();
   }
   const count = state.count ?? state.total;
+  const graphSelected = view === "Graph" && f.selection?.graphScope;
   if (clearing)
     return (
       <main className="welcome" role="status">
@@ -781,9 +782,23 @@ function App() {
             <ArrowUpDown />
             <select
               aria-label={labels.sort}
-              value={f.sort}
-              onChange={(e) => set({ sort: e.target.value })}
+              value={graphSelected ? f.selection.graphSort : f.sort}
+              onChange={(e) =>
+                set(
+                  graphSelected
+                    ? {
+                        selection: {
+                          ...f.selection,
+                          graphSort: e.target.value,
+                        },
+                      }
+                    : { sort: e.target.value },
+                )
+              }
             >
+              {graphSelected && (
+                <option value="center">{labels.centerSimilarity}</option>
+              )}
               {f.selection?.cluster && (
                 <option value="centroid">{labels.centroid}</option>
               )}

@@ -219,19 +219,26 @@ onmessage = async ({ data }) => {
       }
     }
     if (current !== revision) return;
+    const graphSelected = data.view === "Graph" && data.selection?.graphScope;
+    const order = graphSelected ? data.selection.graphSort : data.sort;
     const { items, languages, health } = resultsWithCounts(
       rows,
       search,
-      data,
+      graphSelected ? { ...data, sort: order } : data,
       vectors,
       vector,
     );
     let visual = {};
+    let displayed = items;
     try {
       const scope = legendFilters(data);
       const context =
         scope === data ? items : results(rows, search, scope, vectors, vector);
       visual = await linked(context, data);
+      if (graphSelected && visual.graph) {
+        const { graphRows } = await import("./explore.js");
+        displayed = graphRows(items, visual.graph, order);
+      }
     } catch {
       visual = { failed: true };
     }
@@ -239,14 +246,14 @@ onmessage = async ({ data }) => {
       send({
         view: data.view,
         visual,
-        items: items.slice(0, data.limit).map((r) => ({
+        items: displayed.slice(0, data.limit).map((r) => ({
           ...r,
           centroid: data.selection?.cluster?.scores[r.id],
         })),
         count: items.length,
         languages,
         health,
-        indexedIds: items
+        indexedIds: displayed
           .slice(0, data.limit)
           .filter((r) => vectors.has(r.id))
           .map((r) => r.id),

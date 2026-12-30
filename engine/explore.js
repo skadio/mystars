@@ -147,6 +147,20 @@ export function neighborhood(rows, vectors, focus) {
   return { center: brief(center), nodes, edges };
 }
 
+// Reuse the graph's live scores, including after the user recenters.
+export function graphRows(rows, graph, sort) {
+  const scores = new Map(graph.nodes.map((n) => [n.id, n.score]));
+  const center = rows.find((r) => r.id === graph.center.id);
+  const rest = rows
+    .filter((r) => r !== center)
+    .map((r) => ({ ...r, centerScore: scores.get(r.id) }));
+  if (sort === "center")
+    rest.sort(
+      (a, b) => (b.centerScore ?? -Infinity) - (a.centerScore ?? -Infinity),
+    );
+  return [center, ...rest];
+}
+
 // Only retain high-scoring pairs. Bound the working set even for many identical descriptions.
 export function overlaps(rows, vectors, threshold) {
   const indexed = rows.filter((r) => vectors.has(r.id));

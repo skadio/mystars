@@ -13,6 +13,7 @@ import {
   semanticLabels,
   heatmap,
   neighborhood,
+  graphRows,
   overlaps,
 } from "./explore.js";
 import { cluster } from "./communities.js";
@@ -420,4 +421,24 @@ test("Heatmap switches between columns, rows and cells within the original filte
     assert.deepEqual(next.legend.parentIds, region.ids);
     assert.deepEqual(legendScope(next, null, 0), column.legend);
   }
+});
+
+test("graph selection pins the live center and ranks neighbors after recentering", () => {
+  const rows = [docs[3], docs[2], docs[1], docs[0]];
+  const order = (id, sort) =>
+    graphRows(rows, neighborhood(rows, vectors, id), sort);
+  assert.deepEqual(
+    order(1, "center").map((r) => r.id),
+    [1, 0, 3, 2],
+  );
+  assert.equal(order(1, "center")[1].centerScore, 0.8);
+  assert.deepEqual(
+    order(3, "center").map((r) => r.id),
+    [3, 1, 0, 2],
+  );
+  assert.deepEqual(
+    order(1, "stars").map((r) => r.id),
+    [1, 3, 2, 0],
+  );
+  assert.equal(order(1, "center")[0].centerScore, undefined);
 });

@@ -8,7 +8,7 @@ Find a GitHub repository you starred even when you forget its name. Try **extrac
 
 ## Use it
 
-1. Enter your public GitHub username and choose **Explore my stars**. Use the username menu to switch libraries. No password or token is required.
+1. Enter your public GitHub username and choose **Explore my stars**. The example `skadio` is a placeholder. The field starts empty. Use the username menu to switch libraries. No password or token is required.
 2. Search immediately by keyword. As the local model indexes repositories, results also reflect the meaning of your query. Open **Hybrid** beside the search box to adjust advanced settings.
 3. Filter by language, archive status, forks or last push. StarLens automatically excludes disabled repositories from all tabs and counts. Sort by relevance, star count or recent code activity.
 4. Use **Sync** to refresh. Opening a library older than 24 hours also triggers a refresh.

@@ -313,7 +313,7 @@ function Username({ user = "" }) {
         autoComplete="off"
         autoCapitalize="none"
         spellCheck={false}
-        placeholder={labels.placeholderUser}
+        placeholder={user ? labels.placeholderUser : labels.welcomePlaceholder}
         defaultValue={user}
         key={user}
       />

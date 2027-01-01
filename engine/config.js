@@ -216,6 +216,7 @@ export const labels = {
   hint: "Browse without a login or token. Your username is remembered in this browser.",
   start: "Explore my stars",
   placeholderUser: "GitHub username",
+  welcomePlaceholder: "GitHub username (e.g., skadio)",
   unknown: "Unknown",
   today: "today",
   year: "year",
